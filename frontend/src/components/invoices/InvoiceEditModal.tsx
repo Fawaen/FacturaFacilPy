@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import type { Invoice } from "../../types"
 import Modal from "../ui/Modal"
@@ -24,6 +24,7 @@ const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({ isOpen, onClose, in
     register,
     handleSubmit,
     formState: { errors },
+    reset
   } = useForm({
     defaultValues: {
       fecha_emision_extraida: invoice.fecha_emision_extraida ? invoice.fecha_emision_extraida.split("T")[0] : "",
@@ -41,6 +42,30 @@ const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({ isOpen, onClose, in
       monto_exenta_extraido: invoice.monto_exenta_extraido || "",
     },
   })
+  
+  // Actualizar el formulario cuando la factura cambie (al abrir/cerrar modal)
+  useEffect(() => {
+    reset({
+      fecha_emision_extraida: invoice.fecha_emision_extraida ? invoice.fecha_emision_extraida.split("T")[0] : "",
+      timbrado_extraido: invoice.timbrado_extraido || "",
+      ruc_emisor_extraido: invoice.ruc_emisor_extraido || "",
+      nombre_emisor_extraido: invoice.nombre_emisor_extraido || "",
+      ruc_adquiriente_extraido: invoice.ruc_adquiriente_extraido || "",
+      nombre_adquiriente_extraido: invoice.nombre_adquiriente_extraido || "",
+      numero_factura_extraido: invoice.numero_factura_extraido || "",
+      condicion_venta_extraida: invoice.condicion_venta_extraida || "",
+      tipo_comprobante_extraido: invoice.tipo_comprobante_extraido || "",
+      monto_total_extraido: invoice.monto_total_extraido || "",
+      monto_iva_10_extraido: invoice.monto_iva_10_extraido || "",
+      monto_iva_5_extraido: invoice.monto_iva_5_extraido || "",
+      monto_exenta_extraido: invoice.monto_exenta_extraido || "",
+    })
+  }, [invoice, reset])
+  
+  // Reset error when modal opens or closes
+  useEffect(() => {
+    setError(null)
+  }, [isOpen])
 
   const onSubmit = async (data: any) => {
     setLoading(true)

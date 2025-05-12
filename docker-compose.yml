@@ -45,7 +45,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB:-facturasimplepy}
       - SECRET_KEY=${SECRET_KEY:-supersecretkey}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-AIzaSyDgD8IpUoylN8g9mINEFQ8B3Q0gBJnM20k}
     volumes:
       - ./backend/app:/app/app
       - ./backend/static:/app/static

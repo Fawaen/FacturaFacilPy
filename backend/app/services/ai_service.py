@@ -1,14 +1,11 @@
 import asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 import logging
 from datetime import datetime, date
 import os
 import json
-
-# Comentamos estas importaciones para usarlas más tarde
-# import base64
-# from google.generativeai import GenerativeModel
-# import google.generativeai as genai
+from pydantic import BaseModel, Field
+from google import genai
 
 from app.core.config import settings
 
@@ -21,70 +18,116 @@ class DateTimeEncoder(json.JSONEncoder):
             return obj.isoformat()
         return super().default(obj)
 
-# Comentamos esta función para usarla más tarde
-# def get_gemini_client():
-#     if not settings.GEMINI_API_KEY:
-#         logger.error("No se ha configurado GEMINI_API_KEY")
-#         return None
-#     
-#     genai.configure(api_key=settings.GEMINI_API_KEY)
-#     return genai
+# Modelos para extracción estructurada con Gemini
+class InvoiceItem(BaseModel):
+    code: Optional[str] = Field(None, description="Item code")
+    description: Optional[str] = Field(None, description="Item description")
+    unit: Optional[str] = Field(None, description="Unit of measurement")
+    quantity: Optional[float] = Field(None, description="Quantity billed")
+    unit_price: Optional[float] = Field(None, description="Unit price")
+    exempt_amount: Optional[float] = Field(None, description="Amount exempt from tax")
+    tax_5_amount: Optional[float] = Field(None, description="Amount taxed at 5%")
+    tax_10_amount: Optional[float] = Field(None, description="Amount taxed at 10%")
 
-async def extract_invoice_data(file_path: str) -> Optional[Dict[str, Any]]:
+class InvoiceData(BaseModel):
+    bill_number: Optional[str] = Field(None, description="The invoice number")
+    company_name: Optional[str] = Field(None, description="Issuing company's full name")
+    company_ruc: Optional[str] = Field(None, description="Tax ID or RUC of the company")
+    company_address: Optional[str] = Field(None, description="Full address of the company")
+    company_city: Optional[str] = Field(None, description="City and district of the company")
+    company_phone: Optional[str] = Field(None, description="Company phone number")
+    company_email: Optional[str] = Field(None, description="Company email address")
+    company_activity: Optional[List[str]] = Field(None, description="Company's declared business activities")
+    timbrado_number: Optional[str] = Field(None, description="Timbrado number of the document")
+    timbrado_validity_start: Optional[str] = Field(None, description="Start date of timbrado validity (YYYY-MM-DD)")
+    timbrado_validity_end: Optional[str] = Field(None, description="End date of timbrado validity (YYYY-MM-DD)")
+    payment_method: Optional[str] = Field(None, description="How the bill was paid")
+    currency: Optional[str] = Field(None, description="Currency used in the bill")
+    issue_date: Optional[str] = Field(None, description="Date when the bill was issued (YYYY-MM-DD)")
+    customer_name: Optional[str] = Field(None, description="Full name or business name of the customer")
+    customer_document_number: Optional[str] = Field(None, description="Document or ID number of the customer")
+    customer_address: Optional[str] = Field(None, description="Address of the customer")
+    customer_city: Optional[str] = Field(None, description="City of the customer")
+    customer_department: Optional[str] = Field(None, description="Department/region of the customer")
+    items: Optional[List[InvoiceItem]] = Field(None, description="A list of items billed")
+    subtotal: Optional[float] = Field(None, description="Subtotal before tax")
+    total_tax_5: Optional[float] = Field(None, description="Total tax at 5%")
+    total_tax_10: Optional[float] = Field(None, description="Total tax at 10%") 
+    total_tax: Optional[float] = Field(None, description="Total tax of all taxes")
+    total_amount: Optional[float] = Field(None, description="Total amount to pay")
+    total_amount_text: Optional[str] = Field(None, description="Total amount in words")
+    observations: Optional[str] = Field(None, description="Any additional notes or observations")
+
+# Prompt para extracción de datos con Gemini
+GEMINI_PROMPT = """
+You are an intelligent document processing assistant. You will receive an image or PDF of a bill (invoice). Your task is to carefully extract all relevant information available on the document and return it in a valid JSON format.
+If any value is missing or cannot be determined, set its value to null.
+Return only the JSON object.
+Be as precise as possible and preserve original values and formats where relevant.
+"""
+
+async def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str, Any]]:
     """
-    Devuelve datos de ejemplo fijos para desarrollo.
-    Más tarde, esta función implementará la extracción real usando Gemini.
+    Extrae datos de la factura utilizando Gemini.
+    Para uso futuro cuando se implemente la integración.
     
     Args:
         file_path: Ruta al archivo de la factura
         
     Returns:
-        Diccionario con los datos extraídos de ejemplo
+        Diccionario con los datos extraídos o None si hay un error
     """
     try:
-        # Devolvemos datos de ejemplo fijos para desarrollo
-        data = {
-            "fecha_emision": "2023-05-10",
-            "timbrado": "12345678",
-            "ruc_emisor": "80012345-6",
-            "nombre_emisor": "Empresa Ejemplo S.A.",
-            "ruc_adquiriente": "4999822-6",
-            "nombre_adquiriente": "Fabrizio Wasmosy",
-            "numero_factura": "001-001-0012345",
-            "condicion_venta": "Contado",
-            "tipo_comprobante": "Factura",
-            "monto_total": 1100000,
-            "monto_iva_10": 100000,
-            "monto_iva_5": 0,
-            "monto_exenta": 0
+        # Aquí iría la implementación real con Gemini
+        # Este código está comentado para uso futuro cuando habilites la integración
+        
+        
+        # Inicializar Gemini
+        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        
+        # Subir el archivo a Gemini
+        invoice_file = client.files.upload(file=file_path)
+        
+        # Generar contenido con Gemini
+        response = client.models.generate_content(
+            model="gemini-2.5-flash-preview-04-17",
+            contents=[invoice_file, GEMINI_PROMPT],
+            config={
+                'response_mime_type': 'application/json',
+                'response_schema': list[InvoiceData],
+                'temperature': 0.0
+            }
+        )
+        
+        # Obtener resultados en formato estructurado
+        extracted_data: list[InvoiceData] = response.parsed
+        
+        # Convertir a formato compatible con tu aplicación
+        result = {
+            "fecha_emision": extracted_data[0].issue_date,
+            "timbrado": extracted_data[0].timbrado_number,
+            "ruc_emisor": extracted_data[0].company_ruc,
+            "nombre_emisor": extracted_data[0].company_name,
+            "ruc_adquiriente": extracted_data[0].customer_document_number,
+            "nombre_adquiriente": extracted_data[0].customer_name,
+            "numero_factura": extracted_data[0].bill_number,
+            "condicion_venta": extracted_data[0].payment_method,
+            "tipo_comprobante": "Factura",  # Por defecto
+            "monto_total": extracted_data[0].total_amount,
+            "monto_iva_10": extracted_data[0].total_tax_10,
+            "monto_iva_5": extracted_data[0].total_tax_5,
+            "monto_exenta": sum(item.exempt_amount or 0 for item in extracted_data[0].items or [])
         }
         
-        # Procesar fechas y valores numéricos
-        if "fecha_emision" in data and data["fecha_emision"]:
-            try:
-                # Convertimos el string a objeto date para procesar
-                fecha_obj = datetime.strptime(data["fecha_emision"], "%Y-%m-%d").date()
-                # Lo guardamos como string en el formato ISO para evitar problemas de serialización
-                data["fecha_emision"] = fecha_obj.isoformat()
-            except ValueError:
-                logger.warning(f"Formato de fecha inválido: {data['fecha_emision']}")
-                data["fecha_emision"] = None
+        return result
         
-        # Convertir valores monetarios a float
-        for field in ["monto_total", "monto_iva_10", "monto_iva_5", "monto_exenta"]:
-            if field in data and data[field] is not None:
-                try:
-                    data[field] = float(data[field])
-                except (ValueError, TypeError):
-                    logger.warning(f"Valor monetario inválido para {field}: {data[field]}")
-                    data[field] = None
         
-        # Loguear que estamos usando datos de ejemplo
-        logger.info("Usando datos de ejemplo fijos para la factura. La integración con Gemini se implementará más tarde.")
-        return data
+        # Por ahora, devolvemos datos de ejemplo
+        logger.info("Función extract_invoice_data_with_gemini llamada pero no implementada. Usando datos de ejemplo.")
+        return await extract_invoice_data(file_path)
             
     except Exception as e:
-        logger.exception(f"Error al procesar la factura: {str(e)}")
+        logger.exception(f"Error al procesar la factura con Gemini: {str(e)}")
         return None
 
 async def process_invoice_async(invoice_id: int, file_path: str, user_ruc: str, db_session):
@@ -110,7 +153,7 @@ async def process_invoice_async(invoice_id: int, file_path: str, user_ruc: str, 
     
     try:
         # Extraer datos fijos de ejemplo
-        ai_data = await extract_invoice_data(file_path)
+        ai_data = await extract_invoice_data_with_gemini(file_path)
         
         if not ai_data:
             # Actualizar estado si hay error

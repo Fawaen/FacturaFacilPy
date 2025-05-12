@@ -94,7 +94,13 @@ const InvoiceManagementPage: React.FC = () => {
   }
 
   const handleEdit = (invoice: Invoice) => {
-    updateMutation.mutate(invoice)
+    updateMutation.mutate(invoice, {
+      onSuccess: () => {
+        // Además de la invalidación en onSuccess de la mutación,
+        // invalidamos explícitamente la caché para esta factura específica
+        queryClient.invalidateQueries(["invoice-edit", invoice.id])
+      }
+    })
   }
 
   const handleDelete = (invoiceId: number) => {

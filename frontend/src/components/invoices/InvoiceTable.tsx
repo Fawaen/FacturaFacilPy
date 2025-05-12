@@ -2,11 +2,14 @@
 
 import type React from "react"
 import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import type { Invoice } from "../../types"
 import StatusBadge from "../ui/StatusBadge"
 import Tooltip from "../ui/Tooltip"
 import Button from "../ui/Button"
 import InvoiceEditModal from "./InvoiceEditModal"
+import { getInvoiceForEdit } from "../../api/invoices"
+import toast from "react-hot-toast"
 
 interface InvoiceTableProps {
   invoices: Invoice[]
@@ -17,18 +20,43 @@ interface InvoiceTableProps {
 }
 
 const InvoiceTable: React.FC<InvoiceTableProps> = ({ invoices, onViewOriginal, onEdit, onDelete, onRefresh }) => {
-  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null)
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
-  const handleEdit = (invoice: Invoice) => {
-    setSelectedInvoice(invoice)
+  // Fetch invoice data for editing
+  const {
+    data: selectedInvoice,
+    isLoading,
+    error,
+    refetch
+  } = useQuery(["invoice-edit", selectedInvoiceId], () => (selectedInvoiceId ? getInvoiceForEdit(selectedInvoiceId) : null), {
+    enabled: selectedInvoiceId !== null && isEditModalOpen,
+    onError: () => {
+      toast.error("Error al cargar los datos de la factura para edición")
+      setIsEditModalOpen(false)
+    },
+    // Siempre refetch cuando se abre el modal de edición
+    staleTime: 0,
+    cacheTime: 0
+  })
+
+  const handleEditClick = (invoice: Invoice) => {
+    setSelectedInvoiceId(invoice.id)
     setIsEditModalOpen(true)
   }
 
   const handleEditSave = (updatedInvoice: Invoice) => {
     onEdit(updatedInvoice)
     setIsEditModalOpen(false)
-    setSelectedInvoice(null)
+    setSelectedInvoiceId(null)
+  }
+
+  const handleCloseModal = () => {
+    setIsEditModalOpen(false)
+    // Pequeño retraso para asegurar una transición suave del modal
+    setTimeout(() => {
+      setSelectedInvoiceId(null)
+    }, 100)
   }
 
   const formatDate = (dateString: string | null) => {
@@ -121,7 +149,7 @@ const InvoiceTable: React.FC<InvoiceTableProps> = ({ invoices, onViewOriginal, o
                     </svg>
                   </button>
                   <button
-                    onClick={() => handleEdit(invoice)}
+                    onClick={() => handleEditClick(invoice)}
                     className="text-secondary hover:text-secondary-dark"
                     title="Editar"
                     disabled={
@@ -152,13 +180,24 @@ const InvoiceTable: React.FC<InvoiceTableProps> = ({ invoices, onViewOriginal, o
         </tbody>
       </table>
 
-      {selectedInvoice && (
+      {isEditModalOpen && selectedInvoice && (
         <InvoiceEditModal
           isOpen={isEditModalOpen}
-          onClose={() => setIsEditModalOpen(false)}
+          onClose={handleCloseModal}
           invoice={selectedInvoice}
           onSave={handleEditSave}
         />
+      )}
+
+      {isEditModalOpen && isLoading && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white p-4 rounded-md shadow-lg">
+            <div className="flex items-center">
+              <div className="inline-block animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-primary mr-2"></div>
+              <p>Cargando datos de la factura...</p>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

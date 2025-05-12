@@ -62,6 +62,23 @@ async def read_invoice(
         )
     return invoice
 
+@router.get("/{invoice_id}/edit", response_model=Invoice)
+async def get_invoice_for_edit(
+    invoice_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Obtiene una factura específica para edición, con los datos más recientes.
+    """
+    invoice = get_user_invoice(db, invoice_id, current_user.id)
+    if not invoice:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Factura no encontrada",
+        )
+    return invoice
+
 @router.post("/upload")
 async def upload_invoices(
     background_tasks: BackgroundTasks,

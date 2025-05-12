@@ -26,6 +26,11 @@ export const getInvoice = async (invoiceId: number) => {
   return response.data
 }
 
+export const getInvoiceForEdit = async (invoiceId: number) => {
+  const response = await axios.get(`/invoices/${invoiceId}/edit`)
+  return response.data
+}
+
 export const updateInvoice = async (invoiceId: number, data: any) => {
   const response = await axios.put(`/invoices/${invoiceId}`, data)
   return response.data
