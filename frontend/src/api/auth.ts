@@ -23,3 +23,8 @@ export const updateUserProfile = async (userData: any) => {
   const response = await axios.put("/users/me", userData)
   return response.data
 }
+
+export const loginWithOAuth = async (provider: string, accessToken: string) => {
+  const response = await axios.post("/auth/oauth", { provider, access_token: accessToken })
+  return response.data
+}

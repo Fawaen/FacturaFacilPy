@@ -25,7 +25,9 @@ instance.interceptors.response.use(
     // Handle 401 Unauthorized errors (token expired, etc.)
     if (error.response && error.response.status === 401) {
       localStorage.removeItem("token")
-      window.location.href = "/login"
+      if (!window.location.pathname.includes("/login")) {
+        window.location.href = "/login"
+      }
     }
     return Promise.reject(error)
   },

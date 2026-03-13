@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { createContext, useContext, useState, useEffect } from "react"
-import { loginUser, registerUser, getCurrentUser } from "../api/auth"
+import { loginUser, registerUser, getCurrentUser, loginWithOAuth as oauthLogin } from "../api/auth"
 import type { User } from "../types"
 
 interface AuthContextType {
@@ -10,6 +10,7 @@ interface AuthContextType {
   isAuthenticated: boolean
   loading: boolean
   login: (email: string, password: string) => Promise<void>
+  loginWithOAuth: (provider: string, accessToken: string) => Promise<void>
   register: (userData: any) => Promise<void>
   logout: () => void
 }
@@ -19,6 +20,7 @@ const AuthContext = createContext<AuthContextType>({
   isAuthenticated: false,
   loading: true,
   login: async () => {},
+  loginWithOAuth: async () => {},
   register: async () => {},
   logout: () => {},
 })
@@ -32,7 +34,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const initAuth = async () => {
       const token = localStorage.getItem("token")
-
       if (token) {
         try {
           const userData = await getCurrentUser()
@@ -42,17 +43,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           localStorage.removeItem("token")
         }
       }
-
       setLoading(false)
     }
-
     initAuth()
   }, [])
 
   const login = async (email: string, password: string) => {
     const { access_token } = await loginUser(email, password)
     localStorage.setItem("token", access_token)
+    const userData = await getCurrentUser()
+    setUser(userData)
+  }
 
+  const loginWithOAuth = async (provider: string, accessToken: string) => {
+    const { access_token } = await oauthLogin(provider, accessToken)
+    localStorage.setItem("token", access_token)
     const userData = await getCurrentUser()
     setUser(userData)
   }
@@ -67,16 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user,
-        loading,
-        login,
-        register,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, loginWithOAuth, register, logout }}>
       {children}
     </AuthContext.Provider>
   )
