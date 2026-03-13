@@ -3,7 +3,7 @@ export interface User {
   nombre: string
   apellido: string
   email: string
-  ruc: string
+  ruc: string | null
   activo: boolean
   plan_suscripcion_id: number | null
 }

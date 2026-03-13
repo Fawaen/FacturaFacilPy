@@ -13,6 +13,7 @@ interface AuthContextType {
   loginWithOAuth: (provider: string, accessToken: string) => Promise<void>
   register: (userData: any) => Promise<void>
   logout: () => void
+  refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -23,6 +24,7 @@ const AuthContext = createContext<AuthContextType>({
   loginWithOAuth: async () => {},
   register: async () => {},
   logout: () => {},
+  refreshUser: async () => {},
 })
 
 export const useAuth = () => useContext(AuthContext)
@@ -71,8 +73,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null)
   }
 
+  const refreshUser = async () => {
+    const userData = await getCurrentUser()
+    setUser(userData)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, loginWithOAuth, register, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, loginWithOAuth, register, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )
