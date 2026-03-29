@@ -58,7 +58,13 @@ async def get_declaration_excel(
     # Obtener facturas del período
     invoices_compra = get_invoices_by_period(db, current_user.id, year, month, "Compra")
     invoices_venta = get_invoices_by_period(db, current_user.id, year, month, "Venta")
-    
+
+    if not invoices_compra and not invoices_venta:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No hay facturas para el período {month:02d}/{year}",
+        )
+
     # Generar Excel
     excel_path = generate_excel_for_period(invoices_compra, invoices_venta, year, month)
     

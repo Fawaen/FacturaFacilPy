@@ -30,6 +30,7 @@ class InvoiceItem(BaseModel):
     tax_10_amount: Optional[float] = Field(None, description="Amount taxed at 10%")
 
 class InvoiceData(BaseModel):
+    es_factura: Optional[bool] = Field(True, description="True if the document is a valid Paraguayan invoice, False if it is any other type of document (photo, receipt, ID, etc.)")
     bill_number: Optional[str] = Field(None, description="The invoice number")
     company_name: Optional[str] = Field(None, description="Issuing company's full name")
     company_ruc: Optional[str] = Field(None, description="Tax ID or RUC of the company")
@@ -60,13 +61,16 @@ class InvoiceData(BaseModel):
 
 # Prompt para extracción de datos con Gemini
 GEMINI_PROMPT = """
-You are an intelligent document processing assistant. You will receive an image or PDF of a bill (invoice). Your task is to carefully extract all relevant information available on the document and return it in a valid JSON format.
+You are an intelligent document processing assistant. You will receive an image or PDF of a document.
+
+First, determine if the document is a valid Paraguayan invoice (factura paraguaya). Set the field "es_factura" to true only if it is a Paraguayan tax invoice. If it is a photo, ID, receipt, ticket, or any other document that is NOT a Paraguayan invoice, set "es_factura" to false and leave all other fields as null.
+
+If it IS a Paraguayan invoice, carefully extract all relevant information and return it in the JSON format.
 If any value is missing or cannot be determined, set its value to null.
-Return only the JSON object.
 Be as precise as possible and preserve original values and formats where relevant.
 """
 
-async def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str, Any]]:
+def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str, Any]]:
     """
     Extrae datos de la factura utilizando Gemini.
     Para uso futuro cuando se implemente la integración.
@@ -90,7 +94,7 @@ async def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str,
         
         # Generar contenido con Gemini
         response = client.models.generate_content(
-            model="gemini-2.5-flash-preview-04-17",
+            model="gemini-3-flash-preview",
             contents=[invoice_file, GEMINI_PROMPT],
             config={
                 'response_mime_type': 'application/json',
@@ -104,6 +108,7 @@ async def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str,
         
         # Convertir a formato compatible con tu aplicación
         result = {
+            "es_factura": extracted_data[0].es_factura if extracted_data[0].es_factura is not None else True,
             "fecha_emision": extracted_data[0].issue_date,
             "timbrado": extracted_data[0].timbrado_number,
             "ruc_emisor": extracted_data[0].company_ruc,
@@ -120,53 +125,54 @@ async def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str,
         }
         
         return result
-        
-        
-        # Por ahora, devolvemos datos de ejemplo
-        logger.info("Función extract_invoice_data_with_gemini llamada pero no implementada. Usando datos de ejemplo.")
-        return await extract_invoice_data(file_path)
-            
+
     except Exception as e:
         logger.exception(f"Error al procesar la factura con Gemini: {str(e)}")
         return None
 
-async def process_invoice_async(invoice_id: int, file_path: str, user_ruc: str, db_session):
+def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str, db_session):
     """
-    Procesa una factura de forma asíncrona.
-    
-    Args:
-        invoice_id: ID de la factura
-        file_path: Ruta al archivo de la factura
-        user_ruc: RUC del usuario
-        db_session: Sesión de base de datos
+    Procesa una factura en un hilo separado (background task sincrónico).
+    Descarga el archivo desde MinIO a un archivo temporal, lo procesa con Gemini y limpia.
     """
     from app.crud.invoice import update_invoice_ai_data, get_invoice
-    
-    # Obtener la factura y actualizar su estado
+    from app.services.storage_service import download_to_temp
+
     invoice = get_invoice(db_session, invoice_id)
     if not invoice:
         logger.error(f"Factura no encontrada: {invoice_id}")
         return
-    
+
     invoice.estado_procesamiento = "procesando"
     db_session.commit()
-    
+
+    tmp_path = None
     try:
-        # Extraer datos fijos de ejemplo
-        ai_data = await extract_invoice_data_with_gemini(file_path)
-        
+        tmp_path = download_to_temp(minio_key)
+        ai_data = extract_invoice_data_with_gemini(tmp_path)
+
         if not ai_data:
-            # Actualizar estado si hay error
             invoice.estado_procesamiento = "error_lectura"
             invoice.notas_error_validacion = "Error al procesar datos"
             db_session.commit()
             return
-        
-        # Actualizar factura con datos extraídos
+
+        if not ai_data.get("es_factura", True):
+            invoice.estado_procesamiento = "no_es_factura"
+            invoice.notas_error_validacion = "El documento no es una factura paraguaya"
+            db_session.commit()
+            return
+
         update_invoice_ai_data(db_session, invoice_id, ai_data, user_ruc)
-        
+
     except Exception as e:
         logger.exception(f"Error en procesamiento asíncrono de factura {invoice_id}: {str(e)}")
         invoice.estado_procesamiento = "error_lectura"
         invoice.notas_error_validacion = f"Error interno: {str(e)}"
         db_session.commit()
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass

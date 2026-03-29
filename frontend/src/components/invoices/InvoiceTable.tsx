@@ -17,9 +17,10 @@ interface InvoiceTableProps {
   onEdit: (invoice: Invoice) => void
   onDelete: (invoiceId: number) => void
   onRefresh: () => void
+  loading?: boolean
 }
 
-const InvoiceTable: React.FC<InvoiceTableProps> = ({ invoices, onViewOriginal, onEdit, onDelete, onRefresh }) => {
+const InvoiceTable: React.FC<InvoiceTableProps> = ({ invoices, onViewOriginal, onEdit, onDelete, onRefresh, loading = false }) => {
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
@@ -77,8 +78,8 @@ const InvoiceTable: React.FC<InvoiceTableProps> = ({ invoices, onViewOriginal, o
     return (
       <div className="text-center py-8">
         <p className="text-gray-500">No hay facturas para mostrar en este período.</p>
-        <Button onClick={onRefresh} className="mt-4">
-          Actualizar
+        <Button onClick={onRefresh} className="mt-4" disabled={loading}>
+          {loading ? "Actualizando..." : "Actualizar"}
         </Button>
       </div>
     )

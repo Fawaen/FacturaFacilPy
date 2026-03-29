@@ -210,6 +210,20 @@ const TopNavigation: React.FC = () => {
               </Link>
 
               <Link
+                to="/jobs"
+                className={`inline-flex items-center px-3 py-2 rounded-md text-sm font-medium ${
+                  location.pathname.startsWith("/jobs")
+                    ? "bg-primary-50 text-primary"
+                    : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                }`}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 mr-2">
+                  <rect width="8" height="4" x="8" y="2" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" />
+                </svg>
+                Trabajos
+              </Link>
+
+              <Link
                 to="/profile"
                 className={`inline-flex items-center px-3 py-2 rounded-md text-sm font-medium ${
                   isActive("/profile")
@@ -318,6 +332,19 @@ const TopNavigation: React.FC = () => {
               <div className="flex items-center">
                 <UploadIcon />
                 Cargar Facturas
+              </div>
+            </Link>
+            <Link
+              to="/jobs"
+              className={`block pl-3 pr-4 py-2 border-l-4 text-base font-medium ${
+                location.pathname.startsWith("/jobs")
+                  ? "border-primary text-primary bg-primary-50"
+                  : "border-transparent text-gray-500 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-700"
+              }`}
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              <div className="flex items-center">
+                Trabajos
               </div>
             </Link>
             <Link

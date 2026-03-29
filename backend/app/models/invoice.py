@@ -28,10 +28,12 @@ class Invoice(Base):
     monto_iva_10_extraido = Column(Numeric, nullable=True)
     monto_iva_5_extraido = Column(Numeric, nullable=True)
     monto_exenta_extraido = Column(Numeric, nullable=True)
-    tipo_operacion_para_usuario = Column(String, nullable=True)  # 'Compra', 'Venta', 'error_ruc_no_coincide', 'error_lectura'
+    tipo_operacion_para_usuario = Column(String, nullable=True)  # 'Compra', 'Venta', 'error_ruc_no_coincide', 'error_lectura', 'no_es_factura'
     datos_json_ia_original = Column(JSONB, nullable=True)
-    estado_procesamiento = Column(String, default='pendiente')  # 'pendiente', 'procesando', 'procesada_ok', 'error_lectura', 'error_ruc_no_coincide', 'requiere_revision_manual'
+    estado_procesamiento = Column(String, default='pendiente')  # 'pendiente', 'procesando', 'procesada_ok', 'error_lectura', 'error_ruc_no_coincide', 'requiere_revision_manual', 'no_es_factura'
     notas_error_validacion = Column(Text, nullable=True)
+    job_id = Column(Integer, ForeignKey("upload_jobs.id"), nullable=True)
 
     # Relationships
     usuario = relationship("User", back_populates="facturas")
+    job = relationship("UploadJob", back_populates="facturas")

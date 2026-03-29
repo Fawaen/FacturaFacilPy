@@ -1,8 +1,8 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
-import { useParams } from "react-router-dom"
+import { useState, useEffect } from "react"
+import { useParams, useNavigate } from "react-router-dom"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import toast from "react-hot-toast"
 import MainLayout from "../components/layout/MainLayout"
@@ -11,12 +11,13 @@ import Button from "../components/ui/Button"
 import Modal from "../components/ui/Modal"
 import InvoiceTable from "../components/invoices/InvoiceTable"
 import PeriodSummary from "../components/invoices/PeriodSummary"
-import { getInvoices, getInvoiceFile, updateInvoice, deleteInvoice } from "../api/invoices"
+import { getInvoices, getInvoiceFileUrl, updateInvoice, deleteInvoice } from "../api/invoices"
 import { getDeclarationSummary, downloadDeclarationExcel } from "../api/declarations"
 import type { Invoice, DeclarationSummary } from "../types"
 
 const InvoiceManagementPage: React.FC = () => {
   const { year, month } = useParams<{ year: string; month: string }>()
+  const navigate = useNavigate()
   const [isImageModalOpen, setIsImageModalOpen] = useState(false)
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null)
   const [isGeneratingExcel, setIsGeneratingExcel] = useState(false)
@@ -30,6 +31,7 @@ const InvoiceManagementPage: React.FC = () => {
   const {
     data: invoices,
     isLoading: isLoadingInvoices,
+    isFetching: isFetchingInvoices,
     error: invoicesError,
     refetch: refetchInvoices,
   } = useQuery(
@@ -48,6 +50,7 @@ const InvoiceManagementPage: React.FC = () => {
   const {
     data: summary,
     isLoading: isLoadingSummary,
+    isFetching: isFetchingSummary,
     error: summaryError,
     refetch: refetchSummary,
   } = useQuery<DeclarationSummary>(
@@ -84,8 +87,7 @@ const InvoiceManagementPage: React.FC = () => {
 
   const handleViewOriginal = async (invoiceId: number) => {
     try {
-      const blob = await getInvoiceFile(invoiceId)
-      const url = URL.createObjectURL(blob)
+      const url = await getInvoiceFileUrl(invoiceId)
       setSelectedImageUrl(url)
       setIsImageModalOpen(true)
     } catch (error) {
@@ -114,8 +116,8 @@ const InvoiceManagementPage: React.FC = () => {
     try {
       await downloadDeclarationExcel(yearNum, monthNum)
       toast.success("Excel generado y descargado correctamente")
-    } catch (error) {
-      toast.error("Error al generar el archivo Excel")
+    } catch (error: any) {
+      toast.error(error?.message ?? "Error al generar el archivo Excel")
     } finally {
       setIsGeneratingExcel(false)
     }
@@ -144,6 +146,12 @@ const InvoiceManagementPage: React.FC = () => {
     return months[month - 1]
   }
 
+  useEffect(() => {
+    if (!isLoadingInvoices && !isLoadingSummary && invoices && invoices.length === 0) {
+      navigate("/dashboard")
+    }
+  }, [isLoadingInvoices, isLoadingSummary, invoices, monthNum, yearNum, navigate])
+
   if (isLoadingInvoices || isLoadingSummary) {
     return (
       <MainLayout>
@@ -164,7 +172,9 @@ const InvoiceManagementPage: React.FC = () => {
             <p className="text-gray-600 mb-6">
               No se pudieron cargar los datos para este período. Por favor, inténtalo de nuevo más tarde.
             </p>
-            <Button onClick={handleRefresh}>Reintentar</Button>
+            <Button onClick={handleRefresh} disabled={isFetchingInvoices || isFetchingSummary}>
+              {isFetchingInvoices || isFetchingSummary ? "Reintentando..." : "Reintentar"}
+            </Button>
           </div>
         </Card>
       </MainLayout>
@@ -185,8 +195,8 @@ const InvoiceManagementPage: React.FC = () => {
       <Card>
         <div className="mb-4 flex justify-between items-center">
           <h2 className="text-xl font-bold text-primary">Listado de Facturas</h2>
-          <Button onClick={handleRefresh} variant="outline" size="sm">
-            Actualizar
+          <Button onClick={handleRefresh} variant="outline" size="sm" disabled={isFetchingInvoices || isFetchingSummary}>
+            {isFetchingInvoices || isFetchingSummary ? "Actualizando..." : "Actualizar"}
           </Button>
         </div>
 
@@ -196,6 +206,7 @@ const InvoiceManagementPage: React.FC = () => {
           onEdit={handleEdit}
           onDelete={handleDelete}
           onRefresh={handleRefresh}
+          loading={isFetchingInvoices || isFetchingSummary}
         />
       </Card>
 
@@ -206,7 +217,6 @@ const InvoiceManagementPage: React.FC = () => {
               src={selectedImageUrl || "/placeholder.svg"}
               alt="Factura original"
               className="max-w-full max-h-[70vh] object-contain"
-              onLoad={() => URL.revokeObjectURL(selectedImageUrl)}
             />
           )}
         </div>

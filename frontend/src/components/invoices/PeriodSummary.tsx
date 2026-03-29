@@ -44,9 +44,11 @@ const PeriodSummary: React.FC<PeriodSummaryProps> = ({ summary, onGenerateExcel,
         <h2 className="text-xl font-bold text-primary">
           Resumen: {getMonthName(summary.mes_fiscal)} {summary.anio_fiscal}
         </h2>
-        <Button onClick={onGenerateExcel} disabled={loading} className="mt-2 md:mt-0">
-          {loading ? "Generando..." : "Generar Excel para DNIT"}
-        </Button>
+        {(summary.total_facturas_compra + summary.total_facturas_venta) > 0 && (
+          <Button onClick={onGenerateExcel} disabled={loading} className="mt-2 md:mt-0">
+            {loading ? "Generando..." : "Generar Excel para DNIT"}
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

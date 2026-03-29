@@ -1,6 +1,6 @@
 -- ============================================================
 -- FacturaFacilPY - Migration inicial
--- Ejecutar en orden: 1 → 2 → 3 → 4 → 5
+-- Ejecutar en orden: 1 → 2 → 3 → 4 → 5 → 6 → 7
 -- ============================================================
 
 -- 1. Planes de suscripción (sin dependencias)
@@ -40,10 +40,17 @@ CREATE TABLE IF NOT EXISTS suscripciones_usuario (
     estado_pago   VARCHAR
 );
 
--- 4. Facturas (requiere extensión pgcrypto o jsonb nativo de Postgres 9.4+)
+-- 4. Trabajos de carga (upload jobs)
+CREATE TABLE IF NOT EXISTS upload_jobs (
+    id                SERIAL PRIMARY KEY,
+    usuario_id        INTEGER NOT NULL REFERENCES usuarios(id),
+    fecha_creacion    TIMESTAMPTZ DEFAULT NOW()
+);
+-- 5. Facturas
 CREATE TABLE IF NOT EXISTS facturas (
     id                              SERIAL PRIMARY KEY,
     usuario_id                      INTEGER NOT NULL REFERENCES usuarios(id),
+    job_id                          INTEGER REFERENCES upload_jobs(id),
     nombre_archivo_original         VARCHAR,
     path_archivo_almacenado         VARCHAR UNIQUE NOT NULL,
     fecha_carga                     TIMESTAMPTZ DEFAULT NOW(),
@@ -62,13 +69,13 @@ CREATE TABLE IF NOT EXISTS facturas (
     monto_iva_10_extraido           NUMERIC,
     monto_iva_5_extraido            NUMERIC,
     monto_exenta_extraido           NUMERIC,
-    tipo_operacion_para_usuario     VARCHAR,   -- 'Compra', 'Venta', 'error_ruc_no_coincide', 'error_lectura'
+    tipo_operacion_para_usuario     VARCHAR,   -- 'Compra', 'Venta', 'error_ruc_no_coincide', 'error_lectura', 'no_es_factura'
     datos_json_ia_original          JSONB,
-    estado_procesamiento            VARCHAR DEFAULT 'pendiente',  -- 'pendiente', 'procesando', 'procesada_ok', 'error_lectura', 'error_ruc_no_coincide', 'requiere_revision_manual'
+    estado_procesamiento            VARCHAR DEFAULT 'pendiente',  -- 'pendiente', 'procesando', 'procesada_ok', 'error_lectura', 'error_ruc_no_coincide', 'requiere_revision_manual', 'no_es_factura'
     notas_error_validacion          TEXT
 );
 
--- 5. Datos iniciales: planes de suscripción
+-- 6. Datos iniciales: planes de suscripción
 INSERT INTO planes_suscripcion (nombre_plan, precio_mensual, limite_facturas_mes, descripcion)
 VALUES
     ('Gratuito',    0,    50,   'Plan gratuito con hasta 50 facturas por mes'),

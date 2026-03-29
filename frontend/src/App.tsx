@@ -16,6 +16,7 @@ import InvoiceManagementPage from "./pages/InvoiceManagementPage"
 import ProfilePage from "./pages/ProfilePage"
 import HelpPage from "./pages/HelpPage"
 import NotFoundPage from "./pages/NotFoundPage"
+import JobsPage from "./pages/JobsPage"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +64,7 @@ const AppRoutes: React.FC = () => (
           <Route path="/invoices/:year/:month" element={<ProtectedRoute><InvoiceManagementPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
           <Route path="/help" element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
+          <Route path="/jobs" element={<ProtectedRoute><JobsPage /></ProtectedRoute>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Router>

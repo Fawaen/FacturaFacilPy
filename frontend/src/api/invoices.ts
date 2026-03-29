@@ -41,9 +41,16 @@ export const deleteInvoice = async (invoiceId: number) => {
   return response.data
 }
 
-export const getInvoiceFile = async (invoiceId: number) => {
-  const response = await axios.get(`/invoices/file/${invoiceId}`, {
-    responseType: "blob",
-  })
+export const getTopProveedores = async (params: {
+  tipo_operacion: "compra" | "venta"
+  fecha_desde?: string
+  fecha_hasta?: string
+}): Promise<{ proveedor: string; total: number; count: number }[]> => {
+  const response = await axios.get("/invoices/top-proveedores", { params })
   return response.data
+}
+
+export const getInvoiceFileUrl = async (invoiceId: number): Promise<string> => {
+  const response = await axios.get(`/invoices/file/${invoiceId}`)
+  return response.data.url
 }

@@ -1,9 +1,7 @@
-import os
-import shutil
 import asyncio
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, BackgroundTasks
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, BackgroundTasks
+
 from sqlalchemy.orm import Session
 import uuid
 
@@ -12,12 +10,16 @@ from app.models.user import User
 from app.schemas.invoice import Invoice, InvoiceUpdate, InvoiceFilter
 from app.core.dependencies import get_current_active_user
 from app.core.config import settings
+from datetime import date
 from app.crud.invoice import (
-    get_user_invoice, get_user_invoices, create_invoice, 
-    update_invoice, delete_invoice, count_user_invoices_in_period
+    get_user_invoice, get_user_invoices, create_invoice,
+    update_invoice, delete_invoice, count_user_invoices_in_period,
+    find_duplicate_invoice, get_top_proveedores,
 )
 from app.crud.subscription import get_user_subscription, get_subscription_plan
+from app.crud.job import create_job
 from app.services.ai_service import process_invoice_async
+from app.services.storage_service import upload_bytes, delete_object, get_presigned_url
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
@@ -44,6 +46,21 @@ async def read_invoices(
     
     invoices = get_user_invoices(db, current_user.id, filters, skip, limit)
     return invoices
+
+@router.get("/top-proveedores")
+async def read_top_proveedores(
+    tipo_operacion: str = "compra",
+    fecha_desde: Optional[date] = None,
+    fecha_hasta: Optional[date] = None,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Retorna los top 20 proveedores/clientes por monto total, filtrados por tipo y rango de fechas.
+    """
+    tipo_db = "Compra" if tipo_operacion.lower() == "compra" else "Venta"
+    return get_top_proveedores(db, current_user.id, tipo_db, fecha_desde, fecha_hasta)
+
 
 @router.get("/{invoice_id}", response_model=Invoice)
 async def read_invoice(
@@ -110,9 +127,9 @@ async def upload_invoices(
                         detail=f"Ha excedido el límite de facturas para su plan ({plan.limite_facturas_mes} por mes)",
                     )
     
-    # Crear directorio de uploads si no existe
-    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    
+    # Crear job de carga
+    job = create_job(db, current_user.id)
+
     # Procesar cada archivo
     created_invoices = []
     for file in files:
@@ -123,29 +140,30 @@ async def upload_invoices(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Formato de archivo no soportado: {ext}. Formatos permitidos: {', '.join(settings.ALLOWED_EXTENSIONS)}",
             )
-        
-        # Generar nombre único para el archivo
-        unique_filename = f"{uuid.uuid4()}.{ext}"
-        file_path = os.path.join(settings.UPLOAD_DIR, unique_filename)
-        
-        # Guardar archivo
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-        
-        # Crear registro en la base de datos
-        invoice = create_invoice(db, current_user.id, file.filename, file_path)
+
+        # Leer bytes y subir a MinIO
+        contents = await file.read()
+        object_name = f"{uuid.uuid4()}.{ext}"
+        upload_bytes(contents, object_name)
+
+        # Crear registro en la base de datos con job_id (object_name como referencia)
+        invoice = create_invoice(db, current_user.id, file.filename, object_name, job_id=job.id)
         created_invoices.append(invoice)
-        
+
         # Procesar con IA en segundo plano
         background_tasks.add_task(
             process_invoice_async,
             invoice.id,
-            file_path,
+            object_name,
             current_user.ruc,
-            db
+            db,
         )
-    
-    return {"message": f"Se han cargado {len(created_invoices)} facturas y se están procesando", "invoice_ids": [inv.id for inv in created_invoices]}
+
+    return {
+        "message": f"Se han cargado {len(created_invoices)} facturas y se están procesando",
+        "invoice_ids": [inv.id for inv in created_invoices],
+        "job_id": job.id,
+    }
 
 @router.put("/{invoice_id}", response_model=Invoice)
 async def update_invoice_data(
@@ -179,7 +197,28 @@ async def update_invoice_data(
         updated_invoice.tipo_operacion_para_usuario = "error_ruc_no_coincide"
         updated_invoice.estado_procesamiento = "error_ruc_no_coincide"
         updated_invoice.notas_error_validacion = "El RUC del usuario no coincide con el emisor ni el adquiriente"
-    
+
+    # Verificar duplicado solo cuando la factura queda en estado procesada_ok
+    if (
+        updated_invoice.estado_procesamiento == "procesada_ok"
+        and updated_invoice.fecha_emision_extraida
+        and updated_invoice.numero_factura_extraido
+    ):
+        duplicate = find_duplicate_invoice(
+            db,
+            user_id=current_user.id,
+            ruc_emisor=updated_invoice.ruc_emisor_extraido,
+            ruc_adquiriente=updated_invoice.ruc_adquiriente_extraido,
+            fecha_emision=updated_invoice.fecha_emision_extraida,
+            numero_factura=updated_invoice.numero_factura_extraido,
+            exclude_invoice_id=invoice_id,
+        )
+        if duplicate:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Ya existe una factura con los mismos datos (ID #{duplicate.id})",
+            )
+
     db.commit()
     db.refresh(updated_invoice)
     
@@ -202,9 +241,11 @@ async def delete_invoice_endpoint(
             detail="Factura no encontrada",
         )
     
-    # Eliminar archivo físico si existe
-    if os.path.exists(invoice.path_archivo_almacenado):
-        os.remove(invoice.path_archivo_almacenado)
+    # Eliminar objeto de MinIO
+    try:
+        delete_object(invoice.path_archivo_almacenado)
+    except Exception:
+        pass  # No bloquear si el objeto ya no existe
     
     # Eliminar registro de la base de datos
     delete_invoice(db, invoice_id)
@@ -228,15 +269,12 @@ async def get_invoice_file(
             detail="Factura no encontrada",
         )
     
-    # Verificar que el archivo exista
-    if not os.path.exists(invoice.path_archivo_almacenado):
+    try:
+        url = get_presigned_url(invoice.path_archivo_almacenado, expires_seconds=300)
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Archivo no encontrado",
+            detail="Archivo no encontrado en el almacenamiento",
         )
-    
-    return FileResponse(
-        invoice.path_archivo_almacenado,
-        filename=invoice.nombre_archivo_original,
-        media_type="application/octet-stream"
-    )
+
+    return {"url": url}

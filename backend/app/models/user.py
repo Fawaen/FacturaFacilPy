@@ -22,3 +22,4 @@ class User(Base):
     facturas = relationship("Invoice", back_populates="usuario")
     plan_suscripcion = relationship("SubscriptionPlan", back_populates="usuarios")
     suscripciones = relationship("UserSubscription", back_populates="usuario")
+    jobs = relationship("UploadJob", back_populates="usuario")

@@ -23,7 +23,7 @@ const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({ isOpen, onClose, in
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
     reset
   } = useForm({
     defaultValues: {
@@ -200,7 +200,7 @@ const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({ isOpen, onClose, in
           <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
             Cancelar
           </Button>
-          <Button type="submit" variant="primary" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={loading || !isDirty}>
             {loading ? "Guardando..." : "Guardar Cambios"}
           </Button>
         </div>

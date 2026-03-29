@@ -1,6 +1,6 @@
 from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, extract
+from sqlalchemy import and_, extract, func
 from datetime import date, datetime
 import json
 
@@ -44,16 +44,18 @@ def get_user_invoices(
     return query.order_by(Invoice.fecha_carga.desc()).offset(skip).limit(limit).all()
 
 def create_invoice(
-    db: Session, 
-    user_id: int, 
-    file_name: str, 
-    file_path: str
+    db: Session,
+    user_id: int,
+    file_name: str,
+    file_path: str,
+    job_id: Optional[int] = None,
 ) -> Invoice:
     db_invoice = Invoice(
         usuario_id=user_id,
         nombre_archivo_original=file_name,
         path_archivo_almacenado=file_path,
-        estado_procesamiento="pendiente"
+        estado_procesamiento="pendiente",
+        job_id=job_id,
     )
     db.add(db_invoice)
     db.commit()
@@ -143,6 +145,21 @@ def update_invoice_ai_data(
         db_invoice.tipo_operacion_para_usuario = "error_ruc_no_coincide"
         db_invoice.estado_procesamiento = "error_ruc_no_coincide"
         db_invoice.notas_error_validacion = "El RUC del usuario no coincide con el emisor ni el adquiriente"
+
+    # Verificar duplicado solo cuando la factura se procesó correctamente
+    if db_invoice.estado_procesamiento == "procesada_ok" and db_invoice.fecha_emision_extraida and db_invoice.numero_factura_extraido:
+        duplicate = find_duplicate_invoice(
+            db,
+            user_id=db_invoice.usuario_id,
+            ruc_emisor=db_invoice.ruc_emisor_extraido,
+            ruc_adquiriente=db_invoice.ruc_adquiriente_extraido,
+            fecha_emision=db_invoice.fecha_emision_extraida,
+            numero_factura=db_invoice.numero_factura_extraido,
+            exclude_invoice_id=invoice_id,
+        )
+        if duplicate:
+            db_invoice.estado_procesamiento = "error_duplicado"
+            db_invoice.notas_error_validacion = f"Factura duplicada"
     
     db.commit()
     db.refresh(db_invoice)
@@ -177,6 +194,78 @@ def get_invoices_by_period(
         query = query.filter(Invoice.tipo_operacion_para_usuario == tipo_operacion)
     
     return query.all()
+
+def find_duplicate_invoice(
+    db: Session,
+    user_id: int,
+    ruc_emisor: str,
+    ruc_adquiriente: str,
+    fecha_emision: date,
+    numero_factura: str,
+    exclude_invoice_id: Optional[int] = None,
+) -> Optional[Invoice]:
+    """
+    Busca una factura ya procesada con la misma combinación de
+    emisor + adquiriente + fecha de emisión + número de factura.
+    Retorna la factura duplicada encontrada, o None.
+    """
+    query = db.query(Invoice).filter(
+        and_(
+            Invoice.usuario_id == user_id,
+            Invoice.ruc_emisor_extraido == ruc_emisor,
+            Invoice.ruc_adquiriente_extraido == ruc_adquiriente,
+            Invoice.fecha_emision_extraida == fecha_emision,
+            Invoice.numero_factura_extraido == numero_factura,
+            Invoice.estado_procesamiento == "procesada_ok",
+        )
+    )
+    if exclude_invoice_id is not None:
+        query = query.filter(Invoice.id != exclude_invoice_id)
+    return query.first()
+
+
+def get_top_proveedores(
+    db: Session,
+    user_id: int,
+    tipo_operacion: str,  # "Compra" or "Venta"
+    fecha_desde: Optional[date] = None,
+    fecha_hasta: Optional[date] = None,
+    limit: int = 20,
+) -> List[Dict[str, Any]]:
+    name_col = (
+        Invoice.nombre_emisor_extraido
+        if tipo_operacion == "Compra"
+        else Invoice.nombre_adquiriente_extraido
+    )
+
+    query = db.query(
+        name_col.label("proveedor"),
+        func.sum(Invoice.monto_total_extraido).label("total"),
+        func.count(Invoice.id).label("count"),
+    ).filter(
+        Invoice.usuario_id == user_id,
+        Invoice.estado_procesamiento == "procesada_ok",
+        Invoice.tipo_operacion_para_usuario == tipo_operacion,
+        name_col.isnot(None),
+    )
+
+    if fecha_desde:
+        query = query.filter(Invoice.fecha_emision_extraida >= fecha_desde)
+    if fecha_hasta:
+        query = query.filter(Invoice.fecha_emision_extraida <= fecha_hasta)
+
+    results = (
+        query.group_by(name_col)
+        .order_by(func.sum(Invoice.monto_total_extraido).desc())
+        .limit(limit)
+        .all()
+    )
+
+    return [
+        {"proveedor": r.proveedor, "total": float(r.total or 0), "count": r.count}
+        for r in results
+    ]
+
 
 def count_user_invoices_in_period(
     db: Session, 

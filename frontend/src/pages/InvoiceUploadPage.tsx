@@ -18,9 +18,7 @@ const InvoiceUploadPage: React.FC = () => {
     try {
       const response = await uploadInvoices(files)
       toast.success(`Se han cargado ${files.length} facturas correctamente`)
-
-      // Redirect to dashboard after successful upload
-      navigate("/dashboard")
+      navigate("/jobs")
     } catch (error: any) {
       console.error("Error al cargar facturas:", error)
       const errorMessage =

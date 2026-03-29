@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.database import engine, Base
-from app.routers import auth, users, invoices, declarations, plans
+from app.routers import auth, users, invoices, declarations, plans, jobs
 from app.core.exceptions import AppException
 
 # Create database tables
@@ -36,6 +36,7 @@ app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(invoices.router, prefix=settings.API_V1_STR)
 app.include_router(declarations.router, prefix=settings.API_V1_STR)
 app.include_router(plans.router, prefix=settings.API_V1_STR)
+app.include_router(jobs.router, prefix=settings.API_V1_STR)
 
 # Exception handler
 @app.exception_handler(AppException)
