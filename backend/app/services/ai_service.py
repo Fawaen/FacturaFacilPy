@@ -19,7 +19,7 @@ class InvoiceItem(BaseModel):
 
 
 class InvoiceData(BaseModel):
-    es_factura: Optional[bool] = Field(True, description="True if the document is a valid Paraguayan invoice, False if it is any other type of document (photo, receipt, ID, etc.)")
+    es_factura: Optional[bool] = Field(None, description="True if the document is a valid Paraguayan invoice, False if it is any other type of document (photo, receipt, ID, etc.)")
     bill_number: Optional[str] = Field(None, description="The invoice number")
     company_name: Optional[str] = Field(None, description="Issuing company's full name")
     company_ruc: Optional[str] = Field(None, description="Tax ID or RUC of the company")

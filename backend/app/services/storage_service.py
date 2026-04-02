@@ -64,8 +64,16 @@ def delete_object(object_name: str):
 
 def get_presigned_url(object_name: str, expires_seconds: int = 3600) -> str:
     """Return a presigned GET URL valid for `expires_seconds`."""
-    s3 = get_s3_client()
-    return s3.generate_presigned_url(
+    public_endpoint = settings.MINIO_PUBLIC_ENDPOINT or settings.MINIO_ENDPOINT
+    s3_public = boto3.client(
+        "s3",
+        endpoint_url=f"{'https' if settings.MINIO_USE_SSL else 'http'}://{public_endpoint}",
+        aws_access_key_id=settings.MINIO_ACCESS_KEY,
+        aws_secret_access_key=settings.MINIO_SECRET_KEY,
+        config=Config(signature_version="s3v4"),
+        region_name="us-east-1",
+    )
+    return s3_public.generate_presigned_url(
         "get_object",
         Params={"Bucket": settings.MINIO_BUCKET_NAME, "Key": object_name},
         ExpiresIn=expires_seconds,
