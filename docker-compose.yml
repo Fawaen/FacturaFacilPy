@@ -23,7 +23,7 @@ services:
     depends_on:
       - backend
     environment:
-      - BACKEND_URL=${BACKEND_URL}
+      - REACT_APP_BACKEND_URL=${REACT_APP_BACKEND_URL}
       - REACT_APP_GOOGLE_CLIENT_ID=${REACT_APP_GOOGLE_CLIENT_ID}
     volumes:
       - ./frontend/src:/app/src:delegated
