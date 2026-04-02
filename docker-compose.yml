@@ -49,6 +49,9 @@ services:
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-AIzaSyDgD8IpUoylN8g9mINEFQ8B3Q0gBJnM20k}
       - AI_MODEL=${AI_MODEL:-gemini-2.0-flash}
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-minioadmin}
     volumes:
       - ./backend/static:/app/static
     networks:
