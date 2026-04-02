@@ -1,6 +1,7 @@
 services:
   # Frontend service
   frontend:
+    container_name: facturafacil-frontend
     build:
       context: ./frontend
       args:
@@ -30,6 +31,7 @@ services:
 
   # Backend service
   backend:
+    container_name: facturafacil-backend
     build:
       context: ./backend
     ports:
@@ -54,6 +56,7 @@ services:
 
   # MinIO object storage
   minio:
+    container_name: facturafacil-minio
     image: minio/minio:latest
     ports:
       - "9000:9000"   # S3 API
@@ -69,6 +72,7 @@ services:
 
   # PostgreSQL database
   postgres:
+    container_name: facturafacil-postgres
     image: postgres:13
     ports:
       - "5432:5432"

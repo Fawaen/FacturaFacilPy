@@ -23,8 +23,9 @@ class Settings(BaseSettings):
     
     # CORS
     CORS_ORIGINS: List[str] = [
-        "http://localhost:3000",  # Frontend development server
-        "https://facturasimplepy.com",  # Production frontend
+        "http://localhost:3000",
+        "https://facturasimplepy.com",
+        "http://ec2-13-58-30-80.us-east-2.compute.amazonaws.com:3000",
     ]
     
     # File upload
