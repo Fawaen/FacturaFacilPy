@@ -11,8 +11,7 @@ et_xmlfile==2.0.0
 fastapi==0.115.12
 fastapi-cli==0.0.7
 google-auth==2.40.1
-langchain-core==0.3.63
-langchain-google-genai==2.1.4
+google-genai==1.10.0
 h11==0.16.0
 httpcore==1.0.9
 httptools==0.6.4
