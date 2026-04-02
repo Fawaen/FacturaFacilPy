@@ -17,6 +17,7 @@ export const uploadInvoices = async (files: File[]) => {
 }
 
 export const getInvoices = async (params: any = {}) => {
+  debugger
   const response = await axios.get("/invoices", { params })
   return response.data
 }

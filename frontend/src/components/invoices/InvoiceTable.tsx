@@ -62,7 +62,9 @@ const InvoiceTable: React.FC<InvoiceTableProps> = ({ invoices, onViewOriginal, o
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return "N/A"
-    return new Date(dateString).toLocaleDateString("es-PY")
+    // Parse as local date to avoid UTC-to-local timezone shift (e.g. "2026-02-27" → Feb 26)
+    const [year, month, day] = dateString.split("T")[0].split("-").map(Number)
+    return new Date(year, month - 1, day).toLocaleDateString("es-PY")
   }
 
   const formatCurrency = (amount: number | null) => {

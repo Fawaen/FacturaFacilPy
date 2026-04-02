@@ -118,6 +118,8 @@ def update_invoice_ai_data(
             db_invoice.mes_fiscal = fecha_emision.month
             db_invoice.anio_fiscal = fecha_emision.year
     
+    ai_data['ruc_adquiriente'] = user_ruc
+    
     db_invoice.timbrado_extraido = ai_data.get("timbrado")
     db_invoice.ruc_emisor_extraido = ai_data.get("ruc_emisor")
     db_invoice.nombre_emisor_extraido = ai_data.get("nombre_emisor")

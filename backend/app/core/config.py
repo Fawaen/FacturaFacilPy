@@ -41,7 +41,8 @@ class Settings(BaseSettings):
     
     # AI Configuration
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
-    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "AIzaSyDgD8IpUoylN8g9mINEFQ8B3Q0gBJnM20k")
+    AI_MODEL: str = os.getenv("AI_MODEL", "gemini-flash-lite-latest")
     
     class Config:
         case_sensitive = True

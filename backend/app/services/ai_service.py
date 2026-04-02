@@ -1,24 +1,12 @@
-import asyncio
-from typing import Dict, Any, Optional, List
-import logging
-from datetime import datetime, date
 import os
-import json
+import logging
+from typing import Dict, Any, Optional, List
 from pydantic import BaseModel, Field
 from google import genai
-
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Clase personalizada para serializar fechas en JSON
-class DateTimeEncoder(json.JSONEncoder):
-    def default(self, obj):
-        if isinstance(obj, (date, datetime)):
-            return obj.isoformat()
-        return super().default(obj)
-
-# Modelos para extracción estructurada con Gemini
 class InvoiceItem(BaseModel):
     code: Optional[str] = Field(None, description="Item code")
     description: Optional[str] = Field(None, description="Item description")
@@ -28,6 +16,7 @@ class InvoiceItem(BaseModel):
     exempt_amount: Optional[float] = Field(None, description="Amount exempt from tax")
     tax_5_amount: Optional[float] = Field(None, description="Amount taxed at 5%")
     tax_10_amount: Optional[float] = Field(None, description="Amount taxed at 10%")
+
 
 class InvoiceData(BaseModel):
     es_factura: Optional[bool] = Field(True, description="True if the document is a valid Paraguayan invoice, False if it is any other type of document (photo, receipt, ID, etc.)")
@@ -53,14 +42,14 @@ class InvoiceData(BaseModel):
     items: Optional[List[InvoiceItem]] = Field(None, description="A list of items billed")
     subtotal: Optional[float] = Field(None, description="Subtotal before tax")
     total_tax_5: Optional[float] = Field(None, description="Total tax at 5%")
-    total_tax_10: Optional[float] = Field(None, description="Total tax at 10%") 
+    total_tax_10: Optional[float] = Field(None, description="Total tax at 10%")
     total_tax: Optional[float] = Field(None, description="Total tax of all taxes")
     total_amount: Optional[float] = Field(None, description="Total amount to pay")
     total_amount_text: Optional[str] = Field(None, description="Total amount in words")
     observations: Optional[str] = Field(None, description="Any additional notes or observations")
 
-# Prompt para extracción de datos con Gemini
-GEMINI_PROMPT = """
+
+INVOICE_PROMPT = """
 You are an intelligent document processing assistant. You will receive an image or PDF of a document.
 
 First, determine if the document is a valid Paraguayan invoice (factura paraguaya). Set the field "es_factura" to true only if it is a Paraguayan tax invoice. If it is a photo, ID, receipt, ticket, or any other document that is NOT a Paraguayan invoice, set "es_factura" to false and leave all other fields as null.
@@ -70,7 +59,7 @@ If any value is missing or cannot be determined, set its value to null.
 Be as precise as possible and preserve original values and formats where relevant.
 """
 
-def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str, Any]]:
+def extract_invoice_data(file_path: str) -> Optional[Dict[str, Any]]:
     """
     Extrae datos de la factura utilizando Gemini.
     Para uso futuro cuando se implemente la integración.
@@ -94,8 +83,8 @@ def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str, Any]]
         
         # Generar contenido con Gemini
         response = client.models.generate_content(
-            model="gemini-3-flash-preview",
-            contents=[invoice_file, GEMINI_PROMPT],
+            model=settings.AI_MODEL,
+            contents=[invoice_file, INVOICE_PROMPT],
             config={
                 'response_mime_type': 'application/json',
                 'response_schema': list[InvoiceData],
@@ -130,49 +119,55 @@ def extract_invoice_data_with_gemini(file_path: str) -> Optional[Dict[str, Any]]
         logger.exception(f"Error al procesar la factura con Gemini: {str(e)}")
         return None
 
-def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str, db_session):
+
+def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str):
     """
-    Procesa una factura en un hilo separado (background task sincrónico).
-    Descarga el archivo desde MinIO a un archivo temporal, lo procesa con Gemini y limpia.
+    Procesa una factura en segundo plano.
+    Crea su propia sesión de base de datos para ser seguro en entornos multi-hilo.
     """
     from app.crud.invoice import update_invoice_ai_data, get_invoice
     from app.services.storage_service import download_to_temp
+    from app.database import SessionLocal
 
-    invoice = get_invoice(db_session, invoice_id)
-    if not invoice:
-        logger.error(f"Factura no encontrada: {invoice_id}")
-        return
-
-    invoice.estado_procesamiento = "procesando"
-    db_session.commit()
-
-    tmp_path = None
+    db = SessionLocal()
     try:
-        tmp_path = download_to_temp(minio_key)
-        ai_data = extract_invoice_data_with_gemini(tmp_path)
+        invoice = get_invoice(db, invoice_id)
+        if not invoice:
+            logger.error(f"Factura no encontrada: {invoice_id}")
+            return
 
-        if not ai_data:
+        invoice.estado_procesamiento = "procesando"
+        db.commit()
+
+        tmp_path = None
+        try:
+            tmp_path = download_to_temp(minio_key)
+            ai_data = extract_invoice_data(tmp_path)
+
+            if not ai_data:
+                invoice.estado_procesamiento = "error_lectura"
+                invoice.notas_error_validacion = "Error al procesar datos"
+                db.commit()
+                return
+
+            if not ai_data.get("es_factura", True):
+                invoice.estado_procesamiento = "no_es_factura"
+                invoice.notas_error_validacion = "El documento no es una factura paraguaya"
+                db.commit()
+                return
+
+            update_invoice_ai_data(db, invoice_id, ai_data, user_ruc)
+
+        except Exception as e:
+            logger.exception(f"Error procesando factura {invoice_id}: {e}")
             invoice.estado_procesamiento = "error_lectura"
-            invoice.notas_error_validacion = "Error al procesar datos"
-            db_session.commit()
-            return
-
-        if not ai_data.get("es_factura", True):
-            invoice.estado_procesamiento = "no_es_factura"
-            invoice.notas_error_validacion = "El documento no es una factura paraguaya"
-            db_session.commit()
-            return
-
-        update_invoice_ai_data(db_session, invoice_id, ai_data, user_ruc)
-
-    except Exception as e:
-        logger.exception(f"Error en procesamiento asíncrono de factura {invoice_id}: {str(e)}")
-        invoice.estado_procesamiento = "error_lectura"
-        invoice.notas_error_validacion = f"Error interno: {str(e)}"
-        db_session.commit()
+            invoice.notas_error_validacion = f"Error interno"
+            db.commit()
+        finally:
+            if tmp_path:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
     finally:
-        if tmp_path:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
+        db.close()

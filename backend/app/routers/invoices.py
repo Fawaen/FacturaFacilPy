@@ -150,14 +150,17 @@ async def upload_invoices(
         invoice = create_invoice(db, current_user.id, file.filename, object_name, job_id=job.id)
         created_invoices.append(invoice)
 
-        # Procesar con IA en segundo plano
-        background_tasks.add_task(
-            process_invoice_async,
-            invoice.id,
-            object_name,
-            current_user.ruc,
-            db,
-        )
+    user_ruc = current_user.ruc
+    tasks = [(inv.id, inv.path_archivo_almacenado) for inv in created_invoices]
+
+    async def process_all():
+        loop = asyncio.get_event_loop()
+        await asyncio.gather(*[
+            loop.run_in_executor(None, process_invoice_async, inv_id, obj_name, user_ruc)
+            for inv_id, obj_name in tasks
+        ])
+
+    background_tasks.add_task(process_all)
 
     return {
         "message": f"Se han cargado {len(created_invoices)} facturas y se están procesando",
