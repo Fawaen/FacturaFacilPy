@@ -45,8 +45,10 @@ const LoginPage: React.FC = () => {
         await loginWithOAuth("google", tokenResponse.access_token)
         toast.success("Inicio de sesión exitoso")
         navigate("/dashboard")
-      } catch {
-        toast.error("Error al iniciar sesión")
+      } catch (err: any) {
+        const msg = err?.response?.data?.detail || err?.message || "Error al iniciar sesión"
+        toast.error(msg)
+        console.error("OAuth error:", err?.response?.data || err)
       } finally {
         setGoogleLoading(false)
       }
