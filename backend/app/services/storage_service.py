@@ -64,10 +64,12 @@ def delete_object(object_name: str):
 
 def get_presigned_url(object_name: str, expires_seconds: int = 3600) -> str:
     """Return a presigned GET URL valid for `expires_seconds`."""
-    public_endpoint = settings.MINIO_PUBLIC_ENDPOINT or settings.MINIO_ENDPOINT
+    protocol = "https" if settings.MINIO_USE_SSL else "http"
+    internal_endpoint = f"{protocol}://{settings.MINIO_ENDPOINT}"
+    public_endpoint = settings.MINIO_PUBLIC_ENDPOINT or internal_endpoint
     s3_public = boto3.client(
         "s3",
-        endpoint_url=f"{'https' if settings.MINIO_USE_SSL else 'http'}://{public_endpoint}",
+        endpoint_url=public_endpoint,
         aws_access_key_id=settings.MINIO_ACCESS_KEY,
         aws_secret_access_key=settings.MINIO_SECRET_KEY,
         config=Config(signature_version="s3v4"),
