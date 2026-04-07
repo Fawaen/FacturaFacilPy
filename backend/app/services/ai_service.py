@@ -1,11 +1,31 @@
 import os
 import logging
+from enum import Enum
 from typing import Dict, Any, Optional, List
 from pydantic import BaseModel, Field
 from google import genai
 from app.core.config import settings
+from app.models.invoice import EstadoProcesamiento
 
 logger = logging.getLogger(__name__)
+
+
+class SaleCondition(str, Enum):
+    """Condición de venta (plazo): contado o crédito."""
+
+    CONTADO = "Contado"
+    CREDITO = "Crédito"
+
+
+class PaymentMeans(str, Enum):
+    """Medio o instrumento con el que se pagó, si la factura lo indica."""
+
+    EFECTIVO = "Efectivo"
+    TARJETA = "Tarjeta"
+    CHEQUE = "Cheque"
+    TRANSFERENCIA = "Transferencia"
+    OTRO = "Otro"
+
 
 class InvoiceItem(BaseModel):
     code: Optional[str] = Field(None, description="Item code")
@@ -31,7 +51,8 @@ class InvoiceData(BaseModel):
     timbrado_number: Optional[str] = Field(None, description="Timbrado number of the document")
     timbrado_validity_start: Optional[str] = Field(None, description="Start date of timbrado validity (YYYY-MM-DD)")
     timbrado_validity_end: Optional[str] = Field(None, description="End date of timbrado validity (YYYY-MM-DD)")
-    payment_method: Optional[str] = Field(None, description="How the bill was paid")
+    sale_condition: Optional[SaleCondition] = Field(None,description="Sale terms: Contado (paid at once) or Crédito (credit); null if not stated")
+    payment_means: Optional[PaymentMeans] = Field(None, description="How payment was made if the document states it (cash, card, cheque, transfer); null if not stated or only condición de venta appears")
     currency: Optional[str] = Field(None, description="Currency used in the bill")
     issue_date: Optional[str] = Field(None, description="Date when the bill was issued (YYYY-MM-DD)")
     customer_name: Optional[str] = Field(None, description="Full name or business name of the customer")
@@ -105,7 +126,8 @@ def extract_invoice_data(file_path: str) -> Optional[Dict[str, Any]]:
             "ruc_adquiriente": extracted_data[0].customer_document_number,
             "nombre_adquiriente": extracted_data[0].customer_name,
             "numero_factura": extracted_data[0].bill_number,
-            "condicion_venta": extracted_data[0].payment_method,
+            "condicion_venta": (extracted_data[0].sale_condition.value if extracted_data[0].sale_condition else None),
+            "medio_pago": (extracted_data[0].payment_means.value if extracted_data[0].payment_means else None),
             "tipo_comprobante": "Factura",  # Por defecto
             "monto_total": extracted_data[0].total_amount,
             "monto_iva_10": extracted_data[0].total_tax_10,
@@ -136,7 +158,7 @@ def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str):
             logger.error(f"Factura no encontrada: {invoice_id}")
             return
 
-        invoice.estado_procesamiento = "procesando"
+        invoice.estado_procesamiento = EstadoProcesamiento.PROCESANDO
         db.commit()
 
         tmp_path = None
@@ -145,13 +167,13 @@ def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str):
             ai_data = extract_invoice_data(tmp_path)
 
             if not ai_data:
-                invoice.estado_procesamiento = "error_lectura"
+                invoice.estado_procesamiento = EstadoProcesamiento.ERROR_LECTURA
                 invoice.notas_error_validacion = "Error al procesar datos"
                 db.commit()
                 return
 
             if not ai_data.get("es_factura", True):
-                invoice.estado_procesamiento = "no_es_factura"
+                invoice.estado_procesamiento = EstadoProcesamiento.NO_ES_FACTURA
                 invoice.notas_error_validacion = "El documento no es una factura paraguaya"
                 db.commit()
                 return
@@ -160,8 +182,8 @@ def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str):
 
         except Exception as e:
             logger.exception(f"Error procesando factura {invoice_id}: {e}")
-            invoice.estado_procesamiento = "error_lectura"
-            invoice.notas_error_validacion = f"Error interno"
+            invoice.estado_procesamiento = EstadoProcesamiento.ERROR_LECTURA
+            invoice.notas_error_validacion = "Error interno"
             db.commit()
         finally:
             if tmp_path:

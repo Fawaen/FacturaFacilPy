@@ -224,7 +224,8 @@ const DashboardPage: React.FC = () => {
   // Períodos fiscales — all processed periods regardless of date filter
   const periods = useMemo(() => {
     const periodMap = new Map<string, { year: number; month: number; invoices: Invoice[] }>()
-    okInvoices
+    invoices
+      .filter((inv) => inv.estado_procesamiento !== "error_duplicado")
       .forEach((inv) => {
         if (inv.anio_fiscal && inv.mes_fiscal) {
           const key = `${inv.anio_fiscal}-${inv.mes_fiscal}`
@@ -233,14 +234,19 @@ const DashboardPage: React.FC = () => {
         }
       })
     return Array.from(periodMap.values())
-      .map((p) => ({
-        year: p.year,
-        month: p.month,
-        totalInvoices: p.invoices.length,
-        totalAmount: p.invoices.reduce((s, i) => s + (parseFloat(i.monto_total_extraido as any) || 0), 0),
-      }))
+      .map((p) => {
+        const ok = p.invoices.filter((i) => i.estado_procesamiento === "procesada_ok")
+        const errors = p.invoices.filter((i) => i.estado_procesamiento !== "procesada_ok")
+        return {
+          year: p.year,
+          month: p.month,
+          totalInvoices: ok.length,
+          totalAmount: ok.reduce((s, i) => s + (parseFloat(i.monto_total_extraido as any) || 0), 0),
+          errorCount: errors.length,
+        }
+      })
       .sort((a, b) => a.year !== b.year ? b.year - a.year : b.month - a.month)
-  }, [okInvoices, rangeMonths])
+  }, [invoices])
 
   const totalPages   = Math.ceil(periods.length / CARDS_PER_PAGE)
   const pagedPeriods = periods.slice(periodPage * CARDS_PER_PAGE, periodPage * CARDS_PER_PAGE + CARDS_PER_PAGE)
@@ -393,6 +399,7 @@ const DashboardPage: React.FC = () => {
                     month={period.month}
                     totalInvoices={period.totalInvoices}
                     totalAmount={period.totalAmount}
+                    errorCount={period.errorCount}
                   />
                 ))}
               </div>

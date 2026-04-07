@@ -35,11 +35,12 @@ const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({ isOpen, onClose, in
       nombre_adquiriente_extraido: invoice.nombre_adquiriente_extraido || "",
       numero_factura_extraido: invoice.numero_factura_extraido || "",
       condicion_venta_extraida: invoice.condicion_venta_extraida || "",
+      medio_pago_extraido: invoice.medio_pago_extraido || "",
       tipo_comprobante_extraido: invoice.tipo_comprobante_extraido || "",
-      monto_total_extraido: invoice.monto_total_extraido || "",
-      monto_iva_10_extraido: invoice.monto_iva_10_extraido || "",
-      monto_iva_5_extraido: invoice.monto_iva_5_extraido || "",
-      monto_exenta_extraido: invoice.monto_exenta_extraido || "",
+      monto_total_extraido: invoice.monto_total_extraido ?? 0,
+      monto_iva_10_extraido: invoice.monto_iva_10_extraido ?? 0,
+      monto_iva_5_extraido: invoice.monto_iva_5_extraido ?? 0,
+      monto_exenta_extraido: invoice.monto_exenta_extraido ?? 0,
     },
   })
   
@@ -54,11 +55,12 @@ const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({ isOpen, onClose, in
       nombre_adquiriente_extraido: invoice.nombre_adquiriente_extraido || "",
       numero_factura_extraido: invoice.numero_factura_extraido || "",
       condicion_venta_extraida: invoice.condicion_venta_extraida || "",
+      medio_pago_extraido: invoice.medio_pago_extraido || "",
       tipo_comprobante_extraido: invoice.tipo_comprobante_extraido || "",
-      monto_total_extraido: invoice.monto_total_extraido || "",
-      monto_iva_10_extraido: invoice.monto_iva_10_extraido || "",
-      monto_iva_5_extraido: invoice.monto_iva_5_extraido || "",
-      monto_exenta_extraido: invoice.monto_exenta_extraido || "",
+      monto_total_extraido: invoice.monto_total_extraido ?? 0,
+      monto_iva_10_extraido: invoice.monto_iva_10_extraido ?? 0,
+      monto_iva_5_extraido: invoice.monto_iva_5_extraido ?? 0,
+      monto_exenta_extraido: invoice.monto_exenta_extraido ?? 0,
     })
   }, [invoice, reset])
   
@@ -160,6 +162,11 @@ const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({ isOpen, onClose, in
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Condición de Venta</label>
             <input type="text" className="input-field" {...register("condicion_venta_extraida")} />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Medio de pago</label>
+            <input type="text" className="input-field" {...register("medio_pago_extraido")} />
           </div>
 
           <div>

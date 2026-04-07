@@ -1,6 +1,6 @@
 -- ============================================================
 -- FacturaFacilPY - Migration inicial
--- Ejecutar en orden: 1 → 2 → 3 → 4 → 5 → 6 → 7
+-- Ejecutar en orden: 1 → 2 → 3 → 4 → 5 → 6 → 7 (ALTER incremental al final)
 -- ============================================================
 
 -- 1. Planes de suscripción (sin dependencias)
@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS facturas (
     nombre_adquiriente_extraido     VARCHAR,
     numero_factura_extraido         VARCHAR,
     condicion_venta_extraida        VARCHAR,
+    medio_pago_extraido             VARCHAR,
     tipo_comprobante_extraido       VARCHAR,
     monto_total_extraido            NUMERIC,
     monto_iva_10_extraido           NUMERIC,

@@ -7,9 +7,10 @@ interface PeriodCardProps {
   month: number
   totalInvoices: number
   totalAmount: number
+  errorCount: number
 }
 
-const PeriodCard: React.FC<PeriodCardProps> = ({ year, month, totalInvoices, totalAmount }) => {
+const PeriodCard: React.FC<PeriodCardProps> = ({ year, month, totalInvoices, totalAmount, errorCount }) => {
   const getMonthName = (month: number) => {
     const months = [
       "Enero",
@@ -53,6 +54,12 @@ const PeriodCard: React.FC<PeriodCardProps> = ({ year, month, totalInvoices, tot
                 <span className="text-sm text-gray-600">Total:</span>
                 <span className="font-medium">{formatCurrency(totalAmount)}</span>
               </div>
+              {errorCount > 0 && (
+                <div className="flex justify-between pt-1 border-t border-gray-100">
+                  <span className="text-sm text-red-500">Con error:</span>
+                  <span className="font-medium text-red-500">{errorCount}</span>
+                </div>
+              )}
             </div>
           </div>
           <div className="mt-4 pt-2 border-t border-gray-light text-right">

@@ -57,7 +57,7 @@ const estadoBadge = (estado: string) => {
 const resultLabel = (invoice: JobInvoice) => {
   switch (invoice.estado_procesamiento) {
     case "procesada_ok":
-      return invoice.tipo_operacion_para_usuario === "Venta" ? (
+      return invoice.tipo_operacion_para_usuario?.toUpperCase() === "VENTA" ? (
         <span className="inline-flex items-center gap-1.5 text-green-700 font-medium text-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
           Venta

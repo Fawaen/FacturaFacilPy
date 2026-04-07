@@ -39,9 +39,9 @@ def generate_excel_for_period(invoices_compra: List[Invoice], invoices_venta: Li
     
     # Encabezados para compras
     headers_compras = [
-        "Fecha", "RUC Proveedor", "Nombre Proveedor", "Timbrado", 
-        "Nº Factura", "Condición", "Total", "Gravado 10%", 
-        "IVA 10%", "Gravado 5%", "IVA 5%", "Exenta"
+        "Fecha", "RUC Proveedor", "Nombre Proveedor", "Timbrado",
+        "Nº Factura", "Condición", "Medio pago", "Total", "Gravado 10%",
+        "IVA 10%", "Gravado 5%", "IVA 5%", "Exenta",
     ]
     
     for col_num, header in enumerate(headers_compras, 1):
@@ -60,22 +60,23 @@ def generate_excel_for_period(invoices_compra: List[Invoice], invoices_venta: Li
         ws_compras.cell(row=row_num, column=4).value = invoice.timbrado_extraido
         ws_compras.cell(row=row_num, column=5).value = invoice.numero_factura_extraido
         ws_compras.cell(row=row_num, column=6).value = invoice.condicion_venta_extraida
-        ws_compras.cell(row=row_num, column=7).value = float(invoice.monto_total_extraido) if invoice.monto_total_extraido else 0
-        
+        ws_compras.cell(row=row_num, column=7).value = invoice.medio_pago_extraido
+        ws_compras.cell(row=row_num, column=8).value = float(invoice.monto_total_extraido) if invoice.monto_total_extraido else 0
+
         # Calcular gravado 10% (monto IVA * 10)
         iva_10 = float(invoice.monto_iva_10_extraido) if invoice.monto_iva_10_extraido else 0
-        ws_compras.cell(row=row_num, column=8).value = iva_10 * 10
-        ws_compras.cell(row=row_num, column=9).value = iva_10
-        
+        ws_compras.cell(row=row_num, column=9).value = iva_10 * 10
+        ws_compras.cell(row=row_num, column=10).value = iva_10
+
         # Calcular gravado 5% (monto IVA * 20)
         iva_5 = float(invoice.monto_iva_5_extraido) if invoice.monto_iva_5_extraido else 0
-        ws_compras.cell(row=row_num, column=10).value = iva_5 * 20
-        ws_compras.cell(row=row_num, column=11).value = iva_5
-        
-        ws_compras.cell(row=row_num, column=12).value = float(invoice.monto_exenta_extraido) if invoice.monto_exenta_extraido else 0
-        
+        ws_compras.cell(row=row_num, column=11).value = iva_5 * 20
+        ws_compras.cell(row=row_num, column=12).value = iva_5
+
+        ws_compras.cell(row=row_num, column=13).value = float(invoice.monto_exenta_extraido) if invoice.monto_exenta_extraido else 0
+
         # Aplicar bordes a todas las celdas
-        for col_num in range(1, 13):
+        for col_num in range(1, 14):
             ws_compras.cell(row=row_num, column=col_num).border = border
     
     # Crear hoja para ventas
@@ -83,9 +84,9 @@ def generate_excel_for_period(invoices_compra: List[Invoice], invoices_venta: Li
     
     # Encabezados para ventas (similares a compras)
     headers_ventas = [
-        "Fecha", "RUC Cliente", "Nombre Cliente", "Timbrado", 
-        "Nº Factura", "Condición", "Total", "Gravado 10%", 
-        "IVA 10%", "Gravado 5%", "IVA 5%", "Exenta"
+        "Fecha", "RUC Cliente", "Nombre Cliente", "Timbrado",
+        "Nº Factura", "Condición", "Medio pago", "Total", "Gravado 10%",
+        "IVA 10%", "Gravado 5%", "IVA 5%", "Exenta",
     ]
     
     for col_num, header in enumerate(headers_ventas, 1):
@@ -104,22 +105,23 @@ def generate_excel_for_period(invoices_compra: List[Invoice], invoices_venta: Li
         ws_ventas.cell(row=row_num, column=4).value = invoice.timbrado_extraido
         ws_ventas.cell(row=row_num, column=5).value = invoice.numero_factura_extraido
         ws_ventas.cell(row=row_num, column=6).value = invoice.condicion_venta_extraida
-        ws_ventas.cell(row=row_num, column=7).value = float(invoice.monto_total_extraido) if invoice.monto_total_extraido else 0
-        
+        ws_ventas.cell(row=row_num, column=7).value = invoice.medio_pago_extraido
+        ws_ventas.cell(row=row_num, column=8).value = float(invoice.monto_total_extraido) if invoice.monto_total_extraido else 0
+
         # Calcular gravado 10% (monto IVA * 10)
         iva_10 = float(invoice.monto_iva_10_extraido) if invoice.monto_iva_10_extraido else 0
-        ws_ventas.cell(row=row_num, column=8).value = iva_10 * 10
-        ws_ventas.cell(row=row_num, column=9).value = iva_10
-        
+        ws_ventas.cell(row=row_num, column=9).value = iva_10 * 10
+        ws_ventas.cell(row=row_num, column=10).value = iva_10
+
         # Calcular gravado 5% (monto IVA * 20)
         iva_5 = float(invoice.monto_iva_5_extraido) if invoice.monto_iva_5_extraido else 0
-        ws_ventas.cell(row=row_num, column=10).value = iva_5 * 20
-        ws_ventas.cell(row=row_num, column=11).value = iva_5
-        
-        ws_ventas.cell(row=row_num, column=12).value = float(invoice.monto_exenta_extraido) if invoice.monto_exenta_extraido else 0
-        
+        ws_ventas.cell(row=row_num, column=11).value = iva_5 * 20
+        ws_ventas.cell(row=row_num, column=12).value = iva_5
+
+        ws_ventas.cell(row=row_num, column=13).value = float(invoice.monto_exenta_extraido) if invoice.monto_exenta_extraido else 0
+
         # Aplicar bordes a todas las celdas
-        for col_num in range(1, 13):
+        for col_num in range(1, 14):
             ws_ventas.cell(row=row_num, column=col_num).border = border
     
     # Crear hoja de resumen

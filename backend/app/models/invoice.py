@@ -2,8 +2,26 @@ from sqlalchemy import Boolean, Column, Integer, String, DateTime, Date, Foreign
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-
+from enum import Enum
 from app.database import Base
+
+
+class EstadoProcesamiento(str, Enum):
+    PENDIENTE              = "pendiente"
+    PROCESANDO             = "procesando"
+    PROCESADA_OK           = "procesada_ok"
+    ERROR_LECTURA          = "error_lectura"
+    ERROR_RUC_NO_COINCIDE  = "error_ruc_no_coincide"
+    REQUIERE_REVISION      = "requiere_revision_manual"
+    NO_ES_FACTURA          = "no_es_factura"
+    ERROR_DUPLICADO        = "error_duplicado"
+
+
+class TipoOperacion(str, Enum):
+    COMPRA                = "COMPRA"
+    VENTA                 = "VENTA"
+    ERROR_RUC_NO_COINCIDE = "ERROR_RUC_NO_COINCIDE"
+
 
 class Invoice(Base):
     __tablename__ = "facturas"
@@ -23,14 +41,15 @@ class Invoice(Base):
     nombre_adquiriente_extraido = Column(String, nullable=True)
     numero_factura_extraido = Column(String, nullable=True)
     condicion_venta_extraida = Column(String, nullable=True)
+    medio_pago_extraido = Column(String, nullable=True)
     tipo_comprobante_extraido = Column(String, nullable=True)
     monto_total_extraido = Column(Numeric, nullable=True)
     monto_iva_10_extraido = Column(Numeric, nullable=True)
     monto_iva_5_extraido = Column(Numeric, nullable=True)
     monto_exenta_extraido = Column(Numeric, nullable=True)
-    tipo_operacion_para_usuario = Column(String, nullable=True)  # 'Compra', 'Venta', 'error_ruc_no_coincide', 'error_lectura', 'no_es_factura'
+    tipo_operacion_para_usuario = Column(String, nullable=True)
     datos_json_ia_original = Column(JSONB, nullable=True)
-    estado_procesamiento = Column(String, default='pendiente')  # 'pendiente', 'procesando', 'procesada_ok', 'error_lectura', 'error_ruc_no_coincide', 'requiere_revision_manual', 'no_es_factura'
+    estado_procesamiento = Column(String, default=EstadoProcesamiento.PENDIENTE)
     notas_error_validacion = Column(Text, nullable=True)
     job_id = Column(Integer, ForeignKey("upload_jobs.id"), nullable=True)
 

@@ -16,6 +16,7 @@ from app.crud.invoice import (
     update_invoice, delete_invoice, count_user_invoices_in_period,
     find_duplicate_invoice, get_top_proveedores,
 )
+from app.models.invoice import EstadoProcesamiento, TipoOperacion
 from app.crud.subscription import get_user_subscription, get_subscription_plan
 from app.crud.job import create_job
 from app.services.ai_service import process_invoice_async
@@ -191,19 +192,21 @@ async def update_invoice_data(
     
     # Determinar tipo de operación y estado
     if updated_invoice.ruc_emisor_extraido == current_user.ruc:
-        updated_invoice.tipo_operacion_para_usuario = "Venta"
-        updated_invoice.estado_procesamiento = "procesada_ok"
+        updated_invoice.tipo_operacion_para_usuario = TipoOperacion.VENTA
+        updated_invoice.estado_procesamiento = EstadoProcesamiento.PROCESADA_OK
+        updated_invoice.notas_error_validacion = None
     elif updated_invoice.ruc_adquiriente_extraido == current_user.ruc:
-        updated_invoice.tipo_operacion_para_usuario = "Compra"
-        updated_invoice.estado_procesamiento = "procesada_ok"
+        updated_invoice.tipo_operacion_para_usuario = TipoOperacion.COMPRA
+        updated_invoice.estado_procesamiento = EstadoProcesamiento.PROCESADA_OK
+        updated_invoice.notas_error_validacion = None
     else:
-        updated_invoice.tipo_operacion_para_usuario = "error_ruc_no_coincide"
-        updated_invoice.estado_procesamiento = "error_ruc_no_coincide"
+        updated_invoice.tipo_operacion_para_usuario = TipoOperacion.ERROR_RUC_NO_COINCIDE
+        updated_invoice.estado_procesamiento = EstadoProcesamiento.ERROR_RUC_NO_COINCIDE
         updated_invoice.notas_error_validacion = "El RUC del usuario no coincide con el emisor ni el adquiriente"
 
     # Verificar duplicado solo cuando la factura queda en estado procesada_ok
     if (
-        updated_invoice.estado_procesamiento == "procesada_ok"
+        updated_invoice.estado_procesamiento == EstadoProcesamiento.PROCESADA_OK
         and updated_invoice.fecha_emision_extraida
         and updated_invoice.numero_factura_extraido
     ):

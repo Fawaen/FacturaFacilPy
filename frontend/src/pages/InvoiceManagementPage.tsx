@@ -81,7 +81,13 @@ const InvoiceManagementPage: React.FC = () => {
       queryClient.invalidateQueries(["declarationSummary", yearNum, monthNum])
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.detail || "Error al actualizar la factura")
+      const detail = error.response?.data?.detail
+      const message = Array.isArray(detail)
+        ? detail.map((e: any) => e.msg).join(", ")
+        : typeof detail === "string"
+          ? detail
+          : "Error al actualizar la factura"
+      toast.error(message)
     },
   })
 
@@ -147,10 +153,10 @@ const InvoiceManagementPage: React.FC = () => {
   }
 
   useEffect(() => {
-    if (!isLoadingInvoices && !isLoadingSummary && invoices && invoices.length === 0) {
+    if (!isLoadingInvoices && invoices && invoices.length === 0) {
       navigate("/dashboard")
     }
-  }, [isLoadingInvoices, isLoadingSummary, invoices, monthNum, yearNum, navigate])
+  }, [isLoadingInvoices, invoices, monthNum, yearNum, navigate])
 
   if (isLoadingInvoices || isLoadingSummary) {
     return (
@@ -163,7 +169,7 @@ const InvoiceManagementPage: React.FC = () => {
     )
   }
 
-  if (invoicesError || summaryError) {
+  if (invoicesError) {
     return (
       <MainLayout>
         <Card>
@@ -201,7 +207,7 @@ const InvoiceManagementPage: React.FC = () => {
         </div>
 
         <InvoiceTable
-          invoices={invoices || []}
+          invoices={(invoices || []).filter((inv: Invoice) => inv.estado_procesamiento !== "error_duplicado")}
           onViewOriginal={handleViewOriginal}
           onEdit={handleEdit}
           onDelete={handleDelete}

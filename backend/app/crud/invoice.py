@@ -5,6 +5,7 @@ from datetime import date, datetime
 import json
 
 from app.models.invoice import Invoice
+from app.models.invoice import EstadoProcesamiento, TipoOperacion
 from app.schemas.invoice import InvoiceUpdate, InvoiceFilter
 
 # Clase personalizada para serializar fechas en JSON
@@ -54,7 +55,7 @@ def create_invoice(
         usuario_id=user_id,
         nombre_archivo_original=file_name,
         path_archivo_almacenado=file_path,
-        estado_procesamiento="pendiente",
+        estado_procesamiento=EstadoProcesamiento.PENDIENTE,
         job_id=job_id,
     )
     db.add(db_invoice)
@@ -127,29 +128,22 @@ def update_invoice_ai_data(
     db_invoice.nombre_adquiriente_extraido = ai_data.get("nombre_adquiriente")
     db_invoice.numero_factura_extraido = ai_data.get("numero_factura")
     db_invoice.condicion_venta_extraida = ai_data.get("condicion_venta")
+    db_invoice.medio_pago_extraido = ai_data.get("medio_pago")
     db_invoice.tipo_comprobante_extraido = ai_data.get("tipo_comprobante")
-    db_invoice.monto_total_extraido = ai_data.get("monto_total")
-    db_invoice.monto_iva_10_extraido = ai_data.get("monto_iva_10")
-    db_invoice.monto_iva_5_extraido = ai_data.get("monto_iva_5")
-    db_invoice.monto_exenta_extraido = ai_data.get("monto_exenta")
-    
-    # Determinar tipo de operación y estado
-    if not db_invoice.ruc_emisor_extraido or not db_invoice.ruc_adquiriente_extraido:
-        db_invoice.estado_procesamiento = "error_lectura"
-        db_invoice.notas_error_validacion = "No se pudo extraer RUC emisor o adquiriente"
-    elif db_invoice.ruc_emisor_extraido == user_ruc:
-        db_invoice.tipo_operacion_para_usuario = "Venta"
-        db_invoice.estado_procesamiento = "procesada_ok"
-    elif db_invoice.ruc_adquiriente_extraido == user_ruc:
-        db_invoice.tipo_operacion_para_usuario = "Compra"
-        db_invoice.estado_procesamiento = "procesada_ok"
-    else:
-        db_invoice.tipo_operacion_para_usuario = "error_ruc_no_coincide"
-        db_invoice.estado_procesamiento = "error_ruc_no_coincide"
-        db_invoice.notas_error_validacion = "El RUC del usuario no coincide con el emisor ni el adquiriente"
 
-    # Verificar duplicado solo cuando la factura se procesó correctamente
-    if db_invoice.estado_procesamiento == "procesada_ok" and db_invoice.fecha_emision_extraida and db_invoice.numero_factura_extraido:
+
+    db_invoice.monto_total_extraido = ai_data.get("monto_total") or 0
+    db_invoice.monto_iva_10_extraido = ai_data.get("monto_iva_10") or 0
+    db_invoice.monto_iva_5_extraido = ai_data.get("monto_iva_5") or 0
+    db_invoice.monto_exenta_extraido = ai_data.get("monto_exenta") or 0
+    
+    # Verificar duplicado antes de asignar estado (aplica a cualquier resultado)
+    if (
+        db_invoice.ruc_emisor_extraido
+        and db_invoice.ruc_adquiriente_extraido
+        and db_invoice.fecha_emision_extraida
+        and db_invoice.numero_factura_extraido
+    ):
         duplicate = find_duplicate_invoice(
             db,
             user_id=db_invoice.usuario_id,
@@ -160,8 +154,26 @@ def update_invoice_ai_data(
             exclude_invoice_id=invoice_id,
         )
         if duplicate:
-            db_invoice.estado_procesamiento = "error_duplicado"
-            db_invoice.notas_error_validacion = f"Factura duplicada"
+            db_invoice.estado_procesamiento = EstadoProcesamiento.ERROR_DUPLICADO
+            db_invoice.notas_error_validacion = "Factura duplicada"
+            db.commit()
+            db.refresh(db_invoice)
+            return db_invoice
+
+    # Determinar tipo de operación y estado
+    if not db_invoice.ruc_emisor_extraido or not db_invoice.ruc_adquiriente_extraido:
+        db_invoice.estado_procesamiento = EstadoProcesamiento.ERROR_LECTURA
+        db_invoice.notas_error_validacion = "No se pudo extraer RUC emisor o adquiriente"
+    elif db_invoice.ruc_emisor_extraido == user_ruc:
+        db_invoice.tipo_operacion_para_usuario = TipoOperacion.VENTA
+        db_invoice.estado_procesamiento = EstadoProcesamiento.PROCESADA_OK
+    elif db_invoice.ruc_adquiriente_extraido == user_ruc:
+        db_invoice.tipo_operacion_para_usuario = TipoOperacion.COMPRA
+        db_invoice.estado_procesamiento = EstadoProcesamiento.PROCESADA_OK
+    else:
+        db_invoice.tipo_operacion_para_usuario = TipoOperacion.ERROR_RUC_NO_COINCIDE
+        db_invoice.estado_procesamiento = EstadoProcesamiento.ERROR_RUC_NO_COINCIDE
+        db_invoice.notas_error_validacion = "El RUC del usuario no coincide con el emisor ni el adquiriente"
     
     db.commit()
     db.refresh(db_invoice)
@@ -188,7 +200,7 @@ def get_invoices_by_period(
             Invoice.usuario_id == user_id,
             Invoice.anio_fiscal == year,
             Invoice.mes_fiscal == month,
-            Invoice.estado_procesamiento == "procesada_ok"
+            Invoice.estado_procesamiento == EstadoProcesamiento.PROCESADA_OK,
         )
     )
     
@@ -207,8 +219,9 @@ def find_duplicate_invoice(
     exclude_invoice_id: Optional[int] = None,
 ) -> Optional[Invoice]:
     """
-    Busca una factura ya procesada con la misma combinación de
-    emisor + adquiriente + fecha de emisión + número de factura.
+    Busca una factura existente con la misma combinación de
+    emisor + adquiriente + fecha de emisión + número de factura,
+    en estado procesada_ok o error_ruc_no_coincide.
     Retorna la factura duplicada encontrada, o None.
     """
     query = db.query(Invoice).filter(
@@ -218,7 +231,10 @@ def find_duplicate_invoice(
             Invoice.ruc_adquiriente_extraido == ruc_adquiriente,
             Invoice.fecha_emision_extraida == fecha_emision,
             Invoice.numero_factura_extraido == numero_factura,
-            Invoice.estado_procesamiento == "procesada_ok",
+            Invoice.estado_procesamiento.in_([
+                EstadoProcesamiento.PROCESADA_OK,
+                EstadoProcesamiento.ERROR_RUC_NO_COINCIDE,
+            ]),
         )
     )
     if exclude_invoice_id is not None:
@@ -246,7 +262,7 @@ def get_top_proveedores(
         func.count(Invoice.id).label("count"),
     ).filter(
         Invoice.usuario_id == user_id,
-        Invoice.estado_procesamiento == "procesada_ok",
+        Invoice.estado_procesamiento == EstadoProcesamiento.PROCESADA_OK,
         Invoice.tipo_operacion_para_usuario == tipo_operacion,
         name_col.isnot(None),
     )
