@@ -1,6 +1,6 @@
 import type React from "react"
 import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, Navigate, useNavigate } from "react-router-dom"
 import { useForm } from "react-hook-form"
 import { useGoogleLogin } from "@react-oauth/google"
 import toast from "react-hot-toast"
@@ -12,8 +12,9 @@ interface LoginFormData {
 }
 
 const LoginPage: React.FC = () => {
-  const { login, loginWithOAuth } = useAuth()
+  const { login, loginWithOAuth, isAuthenticated, loading: authLoading } = useAuth()
   const navigate = useNavigate()
+
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
@@ -57,6 +58,9 @@ const LoginPage: React.FC = () => {
       toast.error("Error al conectar con Google.")
     },
   })
+
+  if (authLoading) return null
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />
 
   return (
     <div className="min-h-screen flex">

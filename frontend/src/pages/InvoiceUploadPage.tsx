@@ -280,7 +280,7 @@ const InvoiceUploadPage: React.FC = () => {
           <h2 className="text-lg font-semibold text-primary mb-2">Instrucciones</h2>
           <ul className="list-disc list-inside text-gray-700 space-y-2">
             <li>Puedes subir múltiples facturas a la vez (máximo 10 archivos)</li>
-            <li>Formatos aceptados: JPG, PNG, PDF</li>
+            <li>Formatos aceptados: JPG, PNG, PDF, HEIC</li>
             <li>Tamaño máximo por archivo: 10MB</li>
             <li>Asegúrate de que las imágenes sean claras y legibles para una mejor extracción de datos</li>
             <li>El sistema extraerá automáticamente los datos y los organizará por período fiscal</li>

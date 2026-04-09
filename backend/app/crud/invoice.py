@@ -167,9 +167,11 @@ def update_invoice_ai_data(
     elif db_invoice.ruc_emisor_extraido == user_ruc:
         db_invoice.tipo_operacion_para_usuario = TipoOperacion.VENTA
         db_invoice.estado_procesamiento = EstadoProcesamiento.PROCESADA_OK
+        db_invoice.notas_error_validacion = None
     elif db_invoice.ruc_adquiriente_extraido == user_ruc:
         db_invoice.tipo_operacion_para_usuario = TipoOperacion.COMPRA
         db_invoice.estado_procesamiento = EstadoProcesamiento.PROCESADA_OK
+        db_invoice.notas_error_validacion = None
     else:
         db_invoice.tipo_operacion_para_usuario = TipoOperacion.ERROR_RUC_NO_COINCIDE
         db_invoice.estado_procesamiento = EstadoProcesamiento.ERROR_RUC_NO_COINCIDE
@@ -245,14 +247,14 @@ def find_duplicate_invoice(
 def get_top_proveedores(
     db: Session,
     user_id: int,
-    tipo_operacion: str,  # "Compra" or "Venta"
+    tipo_operacion: str,  # "COMPRA" or "VENTA"
     fecha_desde: Optional[date] = None,
     fecha_hasta: Optional[date] = None,
     limit: int = 20,
 ) -> List[Dict[str, Any]]:
     name_col = (
         Invoice.nombre_emisor_extraido
-        if tipo_operacion == "Compra"
+        if tipo_operacion == "COMPRA"
         else Invoice.nombre_adquiriente_extraido
     )
 

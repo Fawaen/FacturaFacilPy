@@ -1,4 +1,3 @@
-import asyncio
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, BackgroundTasks
 
@@ -59,7 +58,7 @@ async def read_top_proveedores(
     """
     Retorna los top 20 proveedores/clientes por monto total, filtrados por tipo y rango de fechas.
     """
-    tipo_db = "Compra" if tipo_operacion.lower() == "compra" else "Venta"
+    tipo_db = "COMPRA" if tipo_operacion.lower() == "compra" else "VENTA"
     return get_top_proveedores(db, current_user.id, tipo_db, fecha_desde, fecha_hasta)
 
 
@@ -152,16 +151,8 @@ async def upload_invoices(
         created_invoices.append(invoice)
 
     user_ruc = current_user.ruc
-    tasks = [(inv.id, inv.path_archivo_almacenado) for inv in created_invoices]
-
-    async def process_all():
-        loop = asyncio.get_event_loop()
-        await asyncio.gather(*[
-            loop.run_in_executor(None, process_invoice_async, inv_id, obj_name, user_ruc)
-            for inv_id, obj_name in tasks
-        ])
-
-    background_tasks.add_task(process_all)
+    for inv in created_invoices:
+        background_tasks.add_task(process_invoice_async, inv.id, inv.path_archivo_almacenado, user_ruc)
 
     return {
         "message": f"Se han cargado {len(created_invoices)} facturas y se están procesando",

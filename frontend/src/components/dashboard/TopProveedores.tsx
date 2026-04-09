@@ -115,7 +115,7 @@ const TopProveedores: React.FC<TopProveedoresProps> = ({ startDate, endDate }) =
               <BarChart
                 layout="vertical"
                 data={top5}
-                margin={{ top: 0, right: 8, left: 8, bottom: 0 }}
+                margin={{ top: 0, right: 8, left: 0, bottom: 0 }}
                 barCategoryGap="20%"
               >
                 <XAxis
@@ -131,7 +131,7 @@ const TopProveedores: React.FC<TopProveedoresProps> = ({ startDate, endDate }) =
                   axisLine={false}
                   tickLine={false}
                   tick={<CustomYAxisTick />}
-                  width={100}
+                  width={130}
                 />
                 <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
                 <Bar dataKey="total" radius={[0, 4, 4, 0]}>

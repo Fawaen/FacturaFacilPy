@@ -237,12 +237,19 @@ const DashboardPage: React.FC = () => {
       .map((p) => {
         const ok = p.invoices.filter((i) => i.estado_procesamiento === "procesada_ok")
         const errors = p.invoices.filter((i) => i.estado_procesamiento !== "procesada_ok")
+        const ventas = ok.filter((i) => i.tipo_operacion_para_usuario === "VENTA")
+        const compras = ok.filter((i) => i.tipo_operacion_para_usuario === "COMPRA")
+        const ivaVentas10 = ventas.reduce((s, i) => s + (parseFloat(i.monto_iva_10_extraido as any) || 0), 0)
+        const ivaCompras10 = compras.reduce((s, i) => s + (parseFloat(i.monto_iva_10_extraido as any) || 0), 0)
+        const ivaVentas5 = ventas.reduce((s, i) => s + (parseFloat(i.monto_iva_5_extraido as any) || 0), 0)
+        const ivaCompras5 = compras.reduce((s, i) => s + (parseFloat(i.monto_iva_5_extraido as any) || 0), 0)
         return {
           year: p.year,
           month: p.month,
           totalInvoices: ok.length,
           totalAmount: ok.reduce((s, i) => s + (parseFloat(i.monto_total_extraido as any) || 0), 0),
           errorCount: errors.length,
+          ivaNet: (ivaVentas10 - ivaCompras10) + (ivaVentas5 - ivaCompras5),
         }
       })
       .sort((a, b) => a.year !== b.year ? b.year - a.year : b.month - a.month)
@@ -400,6 +407,7 @@ const DashboardPage: React.FC = () => {
                     totalInvoices={period.totalInvoices}
                     totalAmount={period.totalAmount}
                     errorCount={period.errorCount}
+                    ivaNet={period.ivaNet}
                   />
                 ))}
               </div>

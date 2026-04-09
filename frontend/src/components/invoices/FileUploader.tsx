@@ -15,7 +15,7 @@ interface FileUploaderProps {
 const FileUploader: React.FC<FileUploaderProps> = ({
   onFilesSelected,
   maxFiles = 10,
-  acceptedFileTypes = ["image/jpeg", "image/png", "application/pdf"],
+  acceptedFileTypes = ["image/jpeg", "image/png", "application/pdf", "image/heic", "image/heif"],
   maxSize = 10 * 1024 * 1024, // 10MB
 }) => {
   const [files, setFiles] = useState<File[]>([])
@@ -96,7 +96,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
             : "Arrastra y suelta archivos aquí, o haz clic para seleccionar archivos"}
         </p>
         <p className="mt-1 text-xs text-gray-500">
-          Formatos aceptados: JPG, PNG, PDF (máx. {maxSize / (1024 * 1024)}MB)
+          Formatos aceptados: JPG, PNG, PDF, HEIC (máx. {maxSize / (1024 * 1024)}MB)
         </p>
       </div>
 

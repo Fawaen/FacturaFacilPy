@@ -2,8 +2,10 @@ from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
+from fastapi_taskflow import TaskAdmin
 
 from app.core.config import settings
+from app.core.task_manager import task_manager
 from app.database import engine, Base
 from app.routers import auth, users, invoices, declarations, plans, jobs
 from app.core.exceptions import AppException
@@ -17,6 +19,8 @@ app = FastAPI(
     version="1.0.0",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
 )
+
+TaskAdmin(app, task_manager, auto_install=True)
 
 # Set up CORS
 app.add_middleware(

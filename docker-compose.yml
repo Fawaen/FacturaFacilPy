@@ -62,6 +62,7 @@ services:
       - MINIO_BUCKET_NAME=${MINIO_BUCKET_NAME}
     volumes:
       - ./backend/static:/app/static
+      - tasks-data:/app/data
     networks:
       - factura-network
 
@@ -88,3 +89,4 @@ networks:
 
 volumes:
   minio-data:
+  tasks-data:

@@ -4,7 +4,9 @@ from enum import Enum
 from typing import Dict, Any, Optional, List
 from pydantic import BaseModel, Field
 from google import genai
+from fastapi_taskflow import task_log
 from app.core.config import settings
+from app.core.task_manager import task_manager
 from app.models.invoice import EstadoProcesamiento
 
 logger = logging.getLogger(__name__)
@@ -142,9 +144,10 @@ def extract_invoice_data(file_path: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+@task_manager.task(retries=3, delay=2.0, backoff=2.0)
 def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str):
     """
-    Procesa una factura en segundo plano.
+    Procesa una factura en segundo plano con reintentos automáticos en caso de fallo de Gemini.
     Crea su propia sesión de base de datos para ser seguro en entornos multi-hilo.
     """
     from app.crud.invoice import update_invoice_ai_data, get_invoice
@@ -159,37 +162,41 @@ def process_invoice_async(invoice_id: int, minio_key: str, user_ruc: str):
             return
 
         invoice.estado_procesamiento = EstadoProcesamiento.PROCESANDO
+        invoice.notas_error_validacion = None
         db.commit()
 
         tmp_path = None
         try:
             tmp_path = download_to_temp(minio_key)
+            task_log(f"Archivo descargado, enviando a Gemini (factura {invoice_id})")
             ai_data = extract_invoice_data(tmp_path)
-
-            if not ai_data:
-                invoice.estado_procesamiento = EstadoProcesamiento.ERROR_LECTURA
-                invoice.notas_error_validacion = "Error al procesar datos"
-                db.commit()
-                return
-
-            if not ai_data.get("es_factura", True):
-                invoice.estado_procesamiento = EstadoProcesamiento.NO_ES_FACTURA
-                invoice.notas_error_validacion = "El documento no es una factura paraguaya"
-                db.commit()
-                return
-
-            update_invoice_ai_data(db, invoice_id, ai_data, user_ruc)
-
-        except Exception as e:
-            logger.exception(f"Error procesando factura {invoice_id}: {e}")
-            invoice.estado_procesamiento = EstadoProcesamiento.ERROR_LECTURA
-            invoice.notas_error_validacion = "Error interno"
-            db.commit()
         finally:
             if tmp_path:
                 try:
                     os.unlink(tmp_path)
                 except OSError:
                     pass
+
+        if ai_data is None:
+            # Raise so taskflow retries; on the last attempt the exception propagates
+            # and the invoice is left in PROCESANDO — we catch it below via re-raise path
+            raise RuntimeError(f"Gemini no devolvió datos para la factura {invoice_id}")
+
+        if not ai_data.get("es_factura", True):
+            invoice.estado_procesamiento = EstadoProcesamiento.NO_ES_FACTURA
+            invoice.notas_error_validacion = "El documento no es una factura paraguaya"
+            db.commit()
+            return
+
+        task_log(f"Datos extraídos correctamente para factura {invoice_id}")
+        update_invoice_ai_data(db, invoice_id, ai_data, user_ruc)
+
+    except Exception as e:
+        logger.exception(f"Error procesando factura {invoice_id}: {e}")
+        if invoice:
+            invoice.estado_procesamiento = EstadoProcesamiento.ERROR_LECTURA
+            invoice.notas_error_validacion = "Error interno"
+            db.commit()
+        raise  # re-raise para que taskflow aplique el reintento
     finally:
         db.close()
