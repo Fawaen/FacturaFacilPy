@@ -22,11 +22,14 @@ class Settings(BaseSettings):
     DATABASE_URI: str = f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
     
     # CORS
-    CORS_ORIGINS: List[str] = [
-        "http://localhost:3000",
-        "http://localhost",
-        os.getenv("FRONTEND_URL", ""),
-    ]
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "")
+
+    @property
+    def CORS_ORIGINS(self) -> List[str]:
+        origins = ["http://localhost:3000", "http://localhost"]
+        if self.FRONTEND_URL:
+            origins.append(self.FRONTEND_URL)
+        return origins
     
     # File upload
     ALLOWED_EXTENSIONS: List[str] = ["jpg", "jpeg", "png", "pdf", "heic", "heif"]

@@ -40,11 +40,11 @@ services:
     container_name: facturafacil-backend
     build:
       context: ./backend
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
     expose:
       - "8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
