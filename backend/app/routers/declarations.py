@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.declaration import DeclarationSummary, DeclarationFilter
 from app.core.dependencies import get_current_active_user
 from app.crud.invoice import get_invoices_by_period
+from app.models.invoice import TipoOperacion
 from app.services.excel_service import generate_excel_for_period, calculate_declaration_summary
 
 router = APIRouter(prefix="/declarations", tags=["declarations"])
@@ -30,8 +31,8 @@ async def get_declaration_summary(
         )
     
     # Obtener facturas del período
-    invoices_compra = get_invoices_by_period(db, current_user.id, year, month, "Compra")
-    invoices_venta = get_invoices_by_period(db, current_user.id, year, month, "Venta")
+    invoices_compra = get_invoices_by_period(db, current_user.id, year, month, TipoOperacion.COMPRA)
+    invoices_venta = get_invoices_by_period(db, current_user.id, year, month, TipoOperacion.VENTA)
     
     # Calcular resumen
     summary = calculate_declaration_summary(invoices_compra, invoices_venta, year, month)
@@ -56,9 +57,15 @@ async def get_declaration_excel(
         )
     
     # Obtener facturas del período
-    invoices_compra = get_invoices_by_period(db, current_user.id, year, month, "Compra")
-    invoices_venta = get_invoices_by_period(db, current_user.id, year, month, "Venta")
-    
+    invoices_compra = get_invoices_by_period(db, current_user.id, year, month, TipoOperacion.COMPRA)
+    invoices_venta = get_invoices_by_period(db, current_user.id, year, month, TipoOperacion.VENTA)
+
+    if not invoices_compra and not invoices_venta:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No hay facturas para el período {month:02d}/{year}",
+        )
+
     # Generar Excel
     excel_path = generate_excel_for_period(invoices_compra, invoices_venta, year, month)
     

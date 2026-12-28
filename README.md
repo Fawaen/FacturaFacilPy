@@ -1,175 +1,166 @@
-# FacturaSimplePY
+<div align="center">
 
-FacturaSimplePY es una aplicación SaaS que ayuda a los usuarios en Paraguay a simplificar sus declaraciones mensuales de IVA a la DNIT. La aplicación permite cargar imágenes de facturas, extraer datos automáticamente mediante IA, almacenar y validar los datos, agrupar facturas por período fiscal y generar archivos Excel para la DNIT.
+# FacturaFacilPy
 
-## Características Principales
+**Turn invoice photos into organized monthly VAT records for Paraguay**
 
-- Carga de facturas (imágenes JPG, PNG o PDF)
-- Extracción automática de datos mediante IA
-- Validación de RUC
-- Gestión de facturas por período fiscal
-- Generación de archivos Excel para la DNIT
-- Interfaz de usuario intuitiva y responsiva
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-4.9-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-## Estructura del Proyecto
+[Features](#features) • [How it works](#how-it-works) • [Getting started](#getting-started) • [Configuration](#configuration) • [Project structure](#project-structure)
 
-El proyecto está dividido en dos partes principales:
+</div>
 
-- **Backend**: API RESTful desarrollada con FastAPI y PostgreSQL
-- **Frontend**: Aplicación web desarrollada con React y TypeScript
+FacturaFacilPy is a web app for Paraguayan freelancers and small businesses that file IVA (VAT) every month with the DNIT, the national tax authority. Upload photos or PDFs of your invoices and Google Gemini reads them, sorts them into purchases and sales, and groups them by fiscal period. When the month closes, you export everything to Excel.
 
-## Requisitos Previos
+![Dashboard with tax credit, purchases, sales and monthly evolution](docs/screenshots/dashboard.png)
 
-Para ejecutar el proyecto localmente, necesitarás:
+## Features
 
-- Node.js (v14 o superior)
-- Python (v3.9 o superior)
-- PostgreSQL (v13 o superior)
-- Docker y Docker Compose (opcional, para ejecución con contenedores)
+- **AI data extraction**: reads the RUC, timbrado, invoice number, date, amounts and IVA (10%, 5% and exempt) from JPG, PNG, HEIC or PDF files.
+- **Automatic classification**: compares the RUCs on the invoice with yours to tell purchases from sales.
+- **Error checks**: flags duplicates, documents that are not invoices and invoices that do not belong to you.
+- **Manual review**: view the original file and correct any extracted field.
+- **Dashboard**: IVA balance, purchases, sales, top suppliers and trends over time.
+- **Excel export**: one workbook per period with purchases, sales and summary sheets.
+- **Sign-in**: email and password, or Google.
 
-## Configuración Local
+| Upload invoices | Review a fiscal period |
+| --- | --- |
+| ![Invoice upload page](docs/screenshots/invoice_upload.png) | ![Fiscal period detail with Excel export](docs/screenshots/periodo_fiscal.png) |
 
-### Backend
+## How it works
 
-1. Navega al directorio del backend:
-   \`\`\`bash
-   cd backend
-   \`\`\`
+```mermaid
+flowchart LR
+    U[Browser] --> N[Nginx]
+    N --> F[React app]
+    N --> B[FastAPI]
+    B --> P[(PostgreSQL)]
+    B --> M[(MinIO)]
+    B --> G[Google Gemini]
+```
 
-2. Crea un entorno virtual de Python:
-   \`\`\`bash
-   python -m venv venv
-   source venv/bin/activate  # En Windows: venv\Scripts\activate
-   \`\`\`
+1. You upload up to 10 files at a time, 10 MB each. The originals are stored in MinIO.
+2. A background task sends each file to Gemini, with automatic retries if it fails.
+3. The API checks the RUC, looks for duplicates and assigns the invoice to its fiscal period.
+4. You review the results, fix what needs fixing and download the Excel file.
 
-3. Instala las dependencias:
-   \`\`\`bash
-   pip install -r requirements.txt
-   \`\`\`
+> [!IMPORTANT]
+> AI extraction can make mistakes. Check the data before using it in a tax filing.
 
-4. Configura las variables de entorno (crea un archivo `.env` en el directorio `backend`):
-   \`\`\`
-   POSTGRES_USER=postgres
-   POSTGRES_PASSWORD=postgres
-   POSTGRES_HOST=localhost
-   POSTGRES_PORT=5432
-   POSTGRES_DB=facturasimplepy
-   SECRET_KEY=supersecretkey
-   OPENAI_API_KEY=your_openai_api_key  # Si utilizas OpenAI para la extracción de datos
-   \`\`\`
+## Getting started
 
-5. Inicia el servidor:
-   \`\`\`bash
-   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-   \`\`\`
+You need:
 
-### Frontend
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose
+- A PostgreSQL database. Docker Compose does **not** start one for you.
+- A [Gemini API key](https://ai.google.dev/)
+- A [Google OAuth client ID](https://console.cloud.google.com/apis/credentials), only for Google sign-in
 
-1. Navega al directorio del frontend:
-   \`\`\`bash
-   cd frontend
-   \`\`\`
+### Run with Docker
 
-2. Instala las dependencias:
-   \`\`\`bash
-   npm install
-   \`\`\`
+1. Clone the repository and create your environment file:
 
-3. Configura las variables de entorno (crea un archivo `.env` en el directorio `frontend`):
-   \`\`\`
-   REACT_APP_API_URL=http://localhost:8000/api/v1
-   \`\`\`
+   ```bash
+   git clone https://github.com/Fawaen/FacturaFacilPy.git
+   cd FacturaFacilPy
+   cp .env.example .env
+   ```
 
-4. Inicia el servidor de desarrollo:
-   \`\`\`bash
-   npm start
-   \`\`\`
+2. Edit `.env`. To run it locally, set at least these values, plus your own passwords and keys:
 
-5. Abre tu navegador y visita `http://localhost:3000`
+   ```dotenv
+   HOST=http://localhost
+   POSTGRES_HOST=host.docker.internal
+   GEMINI_API_KEY=your-key
+   AI_MODEL=a-current-gemini-model
+   ```
 
-## Configuración con Docker
+   `host.docker.internal` reaches a PostgreSQL server running on your own machine with Docker Desktop. For a remote database, use its hostname.
 
-Para ejecutar todo el proyecto utilizando Docker:
+3. Start the services:
 
-1. Asegúrate de tener Docker y Docker Compose instalados en tu sistema.
+   ```bash
+   docker compose up -d --build
+   ```
 
-2. Crea un archivo `.env` en el directorio raíz del proyecto con las siguientes variables:
-   \`\`\`
-   POSTGRES_USER=postgres
-   POSTGRES_PASSWORD=postgres
-   POSTGRES_DB=facturasimplepy
-   SECRET_KEY=supersecretkey
-   REACT_APP_API_URL=http://localhost:8000/api/v1
-   OPENAI_API_KEY=your_openai_api_key  # Si utilizas OpenAI para la extracción de datos
-   \`\`\`
+4. Open <http://localhost>.
 
-3. Ejecuta Docker Compose:
-   \`\`\`bash
-   docker-compose up -d
-   \`\`\`
+The API creates its tables on startup. To load the subscription plans too, run [backend/migrations.sql](backend/migrations.sql) against your database.
 
-4. Abre tu navegador y visita:
-   - Frontend: `http://localhost:3000`
-   - Backend API docs: `http://localhost:8000/docs`
+> [!NOTE]
+> `POSTGRES_HOST` is not in `.env.example`, so you need to add it. The example `AI_MODEL` (`gemini-1.5-flash`) has been shut down, so pick one from the [current list](https://ai.google.dev/gemini-api/docs/models). The Docker setup connects to PostgreSQL on port 5432.
 
-## Implementación de la IA para Extracción de Datos
+### Run without Docker
 
-La funcionalidad de extracción de datos de facturas está integrada directamente en la aplicación FastAPI. Para implementar tu propia lógica de extracción con IA:
+You need Python 3.11, Node.js 18, PostgreSQL and a MinIO server.
 
-1. Modifica el archivo `backend/app/services/ai_service.py` para integrar el modelo de IA que prefieras (OpenAI, Gemini, Claude, etc.).
+**Backend**
 
-2. Asegúrate de configurar la variable de entorno correspondiente para tu API key (por defecto `OPENAI_API_KEY`).
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # then fill in the values
+uvicorn main:app --reload --env-file .env
+```
 
-3. Si necesitas crear endpoints adicionales para la IA, puedes agregarlos en un nuevo archivo de router, por ejemplo `backend/app/routers/ai.py`.
+> [!TIP]
+> Set `MINIO_ENDPOINT` without the protocol, for example `localhost:9000`. The API adds `http://` itself.
 
-## Uso de la Aplicación
+**Frontend**
 
-1. **Registro e Inicio de Sesión**:
-   - Crea una cuenta con tu correo electrónico y RUC
-   - Inicia sesión con tus credenciales
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm start
+```
 
-2. **Carga de Facturas**:
-   - Navega a la sección "Cargar Facturas"
-   - Arrastra y suelta tus archivos de facturas o selecciónalos desde tu dispositivo
-   - Espera a que se procesen automáticamente
+The app runs at <http://localhost:3000> and the interactive API docs at <http://localhost:8000/docs>.
 
-3. **Gestión de Facturas**:
-   - Visualiza tus facturas organizadas por período fiscal
-   - Revisa el estado de procesamiento de cada factura
-   - Edita manualmente los datos si es necesario
-   - Elimina facturas incorrectas
+## Configuration
 
-4. **Generación de Declaraciones**:
-   - Selecciona un período fiscal
-   - Revisa el resumen de compras y ventas
-   - Genera y descarga el archivo Excel para la DNIT
+These variables go in the `.env` file at the root when you use Docker.
 
-## Solución de Problemas
+| Variable | Description |
+| --- | --- |
+| `HOST` | Public base URL, including the protocol. Other URLs are built from it. |
+| `REACT_APP_BACKEND_URL` | API URL used by the browser |
+| `FRONTEND_URL` | Origin allowed by CORS |
+| `REACT_APP_GOOGLE_CLIENT_ID` | Google OAuth client ID (optional) |
+| `POSTGRES_HOST`, `POSTGRES_DB` | Database host and name |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database credentials |
+| `SECRET_KEY` | Long random string used to sign session tokens |
+| `GEMINI_API_KEY`, `AI_MODEL` | Gemini key and the [model](https://ai.google.dev/gemini-api/docs/models) to use |
+| `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | MinIO credentials |
+| `MINIO_BUCKET_NAME` | Bucket for the original files, created automatically |
+| `MINIO_PUBLIC_ENDPOINT` | Public URL used to open the original files |
 
-### Problemas Comunes
+> [!WARNING]
+> Never commit your `.env` file. The Compose setup runs both apps in development mode, so review it before exposing it to the internet.
 
-1. **Error de conexión a la base de datos**:
-   - Verifica que PostgreSQL esté en ejecución
-   - Comprueba las credenciales en las variables de entorno
+## Project structure
 
-2. **Error de RUC no coincidente**:
-   - Asegúrate de que el RUC en la factura coincida con tu RUC registrado
-   - Verifica que la imagen de la factura sea clara y legible
-
-3. **Problemas con la extracción de datos**:
-   - Asegúrate de que la imagen tenga buena calidad
-   - Edita manualmente los datos si la extracción automática falla
-
-## Contribución
-
-Si deseas contribuir al proyecto, por favor:
-
-1. Haz un fork del repositorio
-2. Crea una rama para tu característica (`git checkout -b feature/amazing-feature`)
-3. Haz commit de tus cambios (`git commit -m 'Add some amazing feature'`)
-4. Haz push a la rama (`git push origin feature/amazing-feature`)
-5. Abre un Pull Request
-
-## Licencia
-
-Este proyecto está licenciado bajo la Licencia MIT - ver el archivo LICENSE para más detalles.
+```text
+backend/
+  main.py            FastAPI entry point
+  migrations.sql     Schema and initial subscription plans
+  app/
+    routers/         API endpoints
+    services/        Gemini, Excel, storage and RUC validation
+    crud/            Database queries
+    models/          SQLAlchemy models
+    schemas/         Pydantic schemas
+frontend/src/
+  pages/             Application screens
+  components/        Dashboard, invoice and shared UI components
+  api/               API client
+nginx/               Reverse proxy configuration
+docker-compose.yml   Nginx, frontend, backend and MinIO
+```

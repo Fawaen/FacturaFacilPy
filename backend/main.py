@@ -2,10 +2,12 @@ from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
+from fastapi_taskflow import TaskAdmin
 
 from app.core.config import settings
+from app.core.task_manager import task_manager
 from app.database import engine, Base
-from app.routers import auth, users, invoices, declarations, plans
+from app.routers import auth, users, invoices, declarations, plans, jobs
 from app.core.exceptions import AppException
 
 # Create database tables
@@ -18,10 +20,12 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
 )
 
+TaskAdmin(app, task_manager, auto_install=True)
+
 # Set up CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=settings.CORS_ORIGINS,  # type: ignore[arg-type]
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -36,6 +40,7 @@ app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(invoices.router, prefix=settings.API_V1_STR)
 app.include_router(declarations.router, prefix=settings.API_V1_STR)
 app.include_router(plans.router, prefix=settings.API_V1_STR)
+app.include_router(jobs.router, prefix=settings.API_V1_STR)
 
 # Exception handler
 @app.exception_handler(AppException)

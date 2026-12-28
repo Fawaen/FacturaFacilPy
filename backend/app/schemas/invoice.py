@@ -12,6 +12,7 @@ class InvoiceBase(BaseModel):
     nombre_adquiriente_extraido: Optional[str] = None
     numero_factura_extraido: Optional[str] = None
     condicion_venta_extraida: Optional[str] = None
+    medio_pago_extraido: Optional[str] = None
     tipo_comprobante_extraido: Optional[str] = None
     monto_total_extraido: Optional[Decimal] = None
     monto_iva_10_extraido: Optional[Decimal] = None

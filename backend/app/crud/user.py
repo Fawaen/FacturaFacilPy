@@ -44,11 +44,28 @@ def update_user(db: Session, user_id: int, user_update: UserUpdate) -> Optional[
     db.refresh(db_user)
     return db_user
 
+def get_user_by_oauth_id(db: Session, oauth_id: str) -> Optional[User]:
+    return db.query(User).filter(User.oauth_id == oauth_id).first()
+
+def create_oauth_user(db: Session, email: str, nombre: str, apellido: str, oauth_id: str) -> User:
+    db_user = User(
+        email=email,
+        nombre=nombre,
+        apellido=apellido,
+        oauth_id=oauth_id,
+        hashed_password=None,
+        ruc=None,
+    )
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
 def authenticate_user(db: Session, email: str, password: str) -> Optional[User]:
     user = get_user_by_email(db, email)
     if not user:
         return None
-    if not verify_password(password, user.hashed_password):
+    if not user.hashed_password or not verify_password(password, user.hashed_password):
         return None
     return user
 

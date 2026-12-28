@@ -1,6 +1,6 @@
 import axios from "axios"
 
-const API_URL = process.env.REACT_APP_API_URL || "http://localhost:8000/api/v1"
+const API_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000/api/v1"
 
 const instance = axios.create({
   baseURL: API_URL,
@@ -25,7 +25,9 @@ instance.interceptors.response.use(
     // Handle 401 Unauthorized errors (token expired, etc.)
     if (error.response && error.response.status === 401) {
       localStorage.removeItem("token")
-      window.location.href = "/login"
+      if (!window.location.pathname.includes("/login")) {
+        window.location.href = "/login"
+      }
     }
     return Promise.reject(error)
   },

@@ -1,3 +1,4 @@
+frontend/node_modules/
 frontend/.DS_Store
 .DS_Store
 venv/
@@ -10,3 +11,6 @@ __pycache__/
 *.pdf
 .env
 docker-compose.yml
+.claude/
+.agents/
+backend/data/

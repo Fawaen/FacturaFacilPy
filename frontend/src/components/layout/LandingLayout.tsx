@@ -20,32 +20,6 @@ const LandingLayout: React.FC<LandingLayoutProps> = ({ children }) => {
                   <h1 className="text-xl font-bold text-primary">FacturaSimplePY</h1>
                 </Link>
               </div>
-              <nav className="hidden md:ml-6 md:flex md:space-x-8">
-                <a
-                  href="#como-funciona"
-                  className="inline-flex items-center px-1 pt-1 text-sm font-medium text-gray-700 hover:text-primary"
-                >
-                  Cómo Funciona
-                </a>
-                <a
-                  href="#beneficios"
-                  className="inline-flex items-center px-1 pt-1 text-sm font-medium text-gray-700 hover:text-primary"
-                >
-                  Beneficios
-                </a>
-                <a
-                  href="#precios"
-                  className="inline-flex items-center px-1 pt-1 text-sm font-medium text-gray-700 hover:text-primary"
-                >
-                  Precios
-                </a>
-                <a
-                  href="#faq"
-                  className="inline-flex items-center px-1 pt-1 text-sm font-medium text-gray-700 hover:text-primary"
-                >
-                  FAQ
-                </a>
-              </nav>
             </div>
             <div className="flex items-center">
               {location.pathname !== "/login" && (

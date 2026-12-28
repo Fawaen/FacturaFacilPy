@@ -3,7 +3,7 @@ export interface User {
   nombre: string
   apellido: string
   email: string
-  ruc: string
+  ruc: string | null
   activo: boolean
   plan_suscripcion_id: number | null
 }
@@ -24,6 +24,7 @@ export interface Invoice {
   nombre_adquiriente_extraido: string | null
   numero_factura_extraido: string | null
   condicion_venta_extraida: string | null
+  medio_pago_extraido: string | null
   tipo_comprobante_extraido: string | null
   monto_total_extraido: number | null
   monto_iva_10_extraido: number | null
