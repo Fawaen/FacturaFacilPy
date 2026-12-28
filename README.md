@@ -1,213 +1,166 @@
+<div align="center">
+
 # FacturaFacilPy
 
-### AI-Powered VAT Declaration Automation for Paraguay
+**Turn invoice photos into organized monthly VAT records for Paraguay**
 
-[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://reactjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://typescriptlang.org)
-[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-13%2B-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://postgresql.org)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
-[![Google Gemini](https://img.shields.io/badge/Google-Gemini_Vision-4285F4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-4.9-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 
----
+[Features](#features) • [How it works](#how-it-works) • [Getting started](#getting-started) • [Configuration](#configuration) • [Project structure](#project-structure)
 
-**FacturaFacilPy** is a full-stack SaaS platform that eliminates the manual work behind monthly IVA (VAT) tax filings in Paraguay. Upload invoice images or PDFs, let Google Gemini Vision extract all the structured data automatically, review the results in a clean dashboard, and export a DNIT-ready Excel file in seconds.
+</div>
 
-> Built for Paraguayan businesses and freelancers who need to submit monthly declarations to the **DNIT** (Dirección Nacional de Impuestos Tributarios).
+FacturaFacilPy is a web app for Paraguayan freelancers and small businesses that file IVA (VAT) every month with the DNIT, the national tax authority. Upload photos or PDFs of your invoices and Google Gemini reads them, sorts them into purchases and sales, and groups them by fiscal period. When the month closes, you export everything to Excel.
 
----
+![Dashboard with tax credit, purchases, sales and monthly evolution](docs/screenshots/dashboard.png)
 
-## ✨ Features
+## Features
 
-- **🤖 AI Invoice Extraction** — Google Gemini Vision reads invoice images and PDFs, extracting RUC, timbrado, amounts, tax rates (5%, 10%, exempt), and more
-- **📂 Drag-and-Drop Upload** — Batch upload JPG, PNG, or PDF invoices with a simple drag-and-drop interface (up to 10 MB per file)
-- **⚙️ Async Background Processing** — Invoices are processed in the background; real-time job tracking keeps you informed of every status change
-- **📊 KPI Dashboard** — Visual breakdown of purchases, sales, IVA amounts by rate, top suppliers, and month-over-month trends
-- **📥 DNIT-Ready Excel Export** — One click generates an `.xlsx` file formatted for submission to Paraguay's tax authority
-- **🔐 Flexible Authentication** — Email/password registration or one-click Google OAuth2, with mandatory RUC profile completion
-- **🔍 Duplicate Detection** — Prevents re-importing the same invoice using date + invoice number + RUC fingerprinting
-- **💳 Subscription Plans** — Tiered quota system (Free, Pro, Business) enforced at the API level
-- **🛠️ Manual Override** — Review and edit any extracted field directly in the UI if OCR needs a correction
+- **AI data extraction**: reads the RUC, timbrado, invoice number, date, amounts and IVA (10%, 5% and exempt) from JPG, PNG, HEIC or PDF files.
+- **Automatic classification**: compares the RUCs on the invoice with yours to tell purchases from sales.
+- **Error checks**: flags duplicates, documents that are not invoices and invoices that do not belong to you.
+- **Manual review**: view the original file and correct any extracted field.
+- **Dashboard**: IVA balance, purchases, sales, top suppliers and trends over time.
+- **Excel export**: one workbook per period with purchases, sales and summary sheets.
+- **Sign-in**: email and password, or Google.
 
----
+| Upload invoices | Review a fiscal period |
+| --- | --- |
+| ![Invoice upload page](docs/screenshots/invoice_upload.png) | ![Fiscal period detail with Excel export](docs/screenshots/periodo_fiscal.png) |
 
-## 📸 Screenshots
+## How it works
 
-> **Note for contributors:** Run the app and place screenshots in `docs/screenshots/` matching the filenames below.
-
-<table>
-  <tr>
-    <td align="center"><b>Dashboard</b></td>
-    <td align="center"><b>Invoice Upload</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/dashboard.png" alt="Dashboard" width="480"/></td>
-    <td><img src="docs/screenshots/upload.png" alt="Invoice Upload" width="480"/></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Invoice Management</b></td>
-    <td align="center"><b>Tax Declaration</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/facturas.png" alt="Invoice Management" width="480"/></td>
-    <td><img src="docs/screenshots/declaraciones.png" alt="Tax Declaration" width="480"/></td>
-  </tr>
-</table>
-
----
-
-## 🏗️ Architecture
-
-```
-┌─────────────┐        ┌─────────────────────────────────────────┐
-│   Browser   │──────▶│               Nginx (Reverse Proxy)      │
-└─────────────┘        └────────────┬────────────────┬───────────┘
-                                    │                │
-                          ┌─────────▼──────┐  ┌──────▼──────────┐
-                          │  React Frontend │  │  FastAPI Backend │
-                          │  (TypeScript)   │  │  (Python 3.9+)  │
-                          └────────────────┘  └──────┬──────────┘
-                                                      │
-                    ┌─────────────────────────────────┼──────────────┐
-                    │                                 │              │
-              ┌─────▼──────┐                ┌────────▼────┐  ┌──────▼──────┐
-              │ PostgreSQL  │                │    MinIO    │  │Google Gemini│
-              │  (Database) │                │  (Storage)  │  │ Vision API  │
-              └────────────┘                └────────────┘  └────────────┘
+```mermaid
+flowchart LR
+    U[Browser] --> N[Nginx]
+    N --> F[React app]
+    N --> B[FastAPI]
+    B --> P[(PostgreSQL)]
+    B --> M[(MinIO)]
+    B --> G[Google Gemini]
 ```
 
-### Invoice Processing Pipeline
+1. You upload up to 10 files at a time, 10 MB each. The originals are stored in MinIO.
+2. A background task sends each file to Gemini, with automatic retries if it fails.
+3. The API checks the RUC, looks for duplicates and assigns the invoice to its fiscal period.
+4. You review the results, fix what needs fixing and download the Excel file.
 
-```
-[Upload] ──▶ [Async Job Created] ──▶ [Gemini Vision OCR]
-                                              │
-                        ┌─────────────────────┼──────────────────────┐
-                        │                     │                      │
-                  [RUC Match ✓]        [Duplicate ✗]         [OCR Failed ✗]
-                        │                     │                      │
-               [procesada_ok]     [error_ruc_no_coincide]   [requiere_revision_manual]
-                        │
-               [Ready for Export]
-```
+> [!IMPORTANT]
+> AI extraction can make mistakes. Check the data before using it in a tax filing.
 
----
+## Getting started
 
-## 🛠️ Tech Stack
+You need:
 
-| Layer | Technologies |
-|---|---|
-| **Backend** | FastAPI 0.115, Python 3.9+, SQLAlchemy 2.0, Pydantic 2, Uvicorn |
-| **Frontend** | React 18, TypeScript, TailwindCSS 3.3, TanStack Query, React Router v6 |
-| **AI / OCR** | Google Gemini Vision API (`google-genai`) |
-| **File Storage** | MinIO (S3-compatible) via `boto3` |
-| **Authentication** | JWT (python-jose) + Google OAuth2 (`react-oauth/google`) |
-| **Infrastructure** | Docker Compose, Nginx reverse proxy |
-| **Excel Output** | `openpyxl` — DNIT-compliant `.xlsx` generation |
-| **Async Jobs** | `fastapi-taskflow` for non-blocking invoice processing |
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose
+- A PostgreSQL database. Docker Compose does **not** start one for you.
+- A [Gemini API key](https://ai.google.dev/)
+- A [Google OAuth client ID](https://console.cloud.google.com/apis/credentials), only for Google sign-in
 
----
+### Run with Docker
 
-## 🚀 Getting Started
+1. Clone the repository and create your environment file:
 
-### Prerequisites
+   ```bash
+   git clone https://github.com/Fawaen/FacturaFacilPy.git
+   cd FacturaFacilPy
+   cp .env.example .env
+   ```
 
-- [Docker](https://docs.docker.com/get-docker/) & Docker Compose
-- A [Google Gemini API key](https://ai.google.dev/) (free tier available)
-- A [Google OAuth2 Client ID](https://console.cloud.google.com/) (optional, for Google login)
+2. Edit `.env`. To run it locally, set at least these values, plus your own passwords and keys:
 
-### Quick Start with Docker (Recommended)
+   ```dotenv
+   HOST=http://localhost
+   POSTGRES_HOST=host.docker.internal
+   GEMINI_API_KEY=your-key
+   AI_MODEL=a-current-gemini-model
+   ```
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/your-username/FacturaFacilPy.git
-cd FacturaFacilPy
+   `host.docker.internal` reaches a PostgreSQL server running on your own machine with Docker Desktop. For a remote database, use its hostname.
 
-# 2. Configure environment variables
-cp .env.example .env
-# Edit .env and fill in your API keys (see table below)
+3. Start the services:
 
-# 3. Start all services
-docker-compose up -d
-```
+   ```bash
+   docker compose up -d --build
+   ```
 
-Open your browser:
-- **App:** http://localhost:3000
-- **API Docs (Swagger):** http://localhost:8000/docs
-- **MinIO Console:** http://localhost:9001
+4. Open <http://localhost>.
 
-### Environment Variables
+The API creates its tables on startup. To load the subscription plans too, run [backend/migrations.sql](backend/migrations.sql) against your database.
 
-| Variable | Description | Required |
-|---|---|---|
-| `POSTGRES_USER` | PostgreSQL username | Yes |
-| `POSTGRES_PASSWORD` | PostgreSQL password | Yes |
-| `POSTGRES_DB` | Database name | Yes |
-| `SECRET_KEY` | JWT signing secret (use a long random string) | Yes |
-| `GEMINI_API_KEY` | Google Gemini Vision API key | Yes |
-| `GOOGLE_CLIENT_ID` | Google OAuth2 Client ID | No |
-| `MINIO_ROOT_USER` | MinIO access key | Yes |
-| `MINIO_ROOT_PASSWORD` | MinIO secret key | Yes |
-| `REACT_APP_API_URL` | Backend API URL for the frontend | Yes |
+> [!NOTE]
+> `POSTGRES_HOST` is not in `.env.example`, so you need to add it. The example `AI_MODEL` (`gemini-1.5-flash`) has been shut down, so pick one from the [current list](https://ai.google.dev/gemini-api/docs/models). The Docker setup connects to PostgreSQL on port 5432.
 
-### Manual Setup (without Docker)
+### Run without Docker
 
-<details>
-<summary>Backend</summary>
+You need Python 3.11, Node.js 18, PostgreSQL and a MinIO server.
+
+**Backend**
 
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate       # Windows: venv\Scripts\activate
+source venv/bin/activate
 pip install -r requirements.txt
-
-# Set up .env then run:
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+cp .env.example .env   # then fill in the values
+uvicorn main:app --reload --env-file .env
 ```
-</details>
 
-<details>
-<summary>Frontend</summary>
+> [!TIP]
+> Set `MINIO_ENDPOINT` without the protocol, for example `localhost:9000`. The API adds `http://` itself.
+
+**Frontend**
 
 ```bash
 cd frontend
 npm install
-
-# Create frontend/.env with REACT_APP_API_URL=http://localhost:8000/api/v1
+cp .env.example .env
 npm start
 ```
-</details>
 
----
+The app runs at <http://localhost:3000> and the interactive API docs at <http://localhost:8000/docs>.
 
-## 📖 How It Works
+## Configuration
 
-1. **Register** with your email and Paraguayan RUC (tax ID), or sign in with Google
-2. **Upload** invoice images or PDFs — drag-and-drop or file picker, bulk uploads supported
-3. **AI Processing** runs in the background — Gemini Vision extracts all tax fields automatically
-4. **Review** extracted data on the invoices page; manually correct any field if needed
-5. **Declare** — select a fiscal period, review the IVA breakdown summary, and export the DNIT-formatted Excel file
+These variables go in the `.env` file at the root when you use Docker.
 
----
+| Variable | Description |
+| --- | --- |
+| `HOST` | Public base URL, including the protocol. Other URLs are built from it. |
+| `REACT_APP_BACKEND_URL` | API URL used by the browser |
+| `FRONTEND_URL` | Origin allowed by CORS |
+| `REACT_APP_GOOGLE_CLIENT_ID` | Google OAuth client ID (optional) |
+| `POSTGRES_HOST`, `POSTGRES_DB` | Database host and name |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database credentials |
+| `SECRET_KEY` | Long random string used to sign session tokens |
+| `GEMINI_API_KEY`, `AI_MODEL` | Gemini key and the [model](https://ai.google.dev/gemini-api/docs/models) to use |
+| `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | MinIO credentials |
+| `MINIO_BUCKET_NAME` | Bucket for the original files, created automatically |
+| `MINIO_PUBLIC_ENDPOINT` | Public URL used to open the original files |
 
-## 🤝 Contributing
+> [!WARNING]
+> Never commit your `.env` file. The Compose setup runs both apps in development mode, so review it before exposing it to the internet.
 
-Contributions are welcome! Please follow these steps:
+## Project structure
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/your-feature-name`
-3. Commit your changes: `git commit -m 'feat: add your feature'`
-4. Push to the branch: `git push origin feature/your-feature-name`
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
----
-
-<p align="center">Made with ❤️ for Paraguay 🇵🇾</p>
+```text
+backend/
+  main.py            FastAPI entry point
+  migrations.sql     Schema and initial subscription plans
+  app/
+    routers/         API endpoints
+    services/        Gemini, Excel, storage and RUC validation
+    crud/            Database queries
+    models/          SQLAlchemy models
+    schemas/         Pydantic schemas
+frontend/src/
+  pages/             Application screens
+  components/        Dashboard, invoice and shared UI components
+  api/               API client
+nginx/               Reverse proxy configuration
+docker-compose.yml   Nginx, frontend, backend and MinIO
+```
